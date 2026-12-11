@@ -234,6 +234,38 @@ only for another gateway, such as OpenRouter. The engine refuses
 the config without ever asking for the key. Restart Claude Code after adding
 it: the engine reads its environment when it starts.
 
+## OpenCode
+
+mneme also runs in [OpenCode](https://opencode.ai) 1.19.x, through its plugin
+API v1. There is no package to install: the adapter is the `opencode/`
+directory of a clone of this repository. Keep the clone whole — the adapter
+starts the launcher and the scripts of the `plugin/` bundle next to it.
+
+```
+git clone https://github.com/supostat/mneme-plugin
+```
+
+Add one line to the `opencode.json` of your project, with the absolute path of
+the clone:
+
+```json
+{
+  "plugin": ["/absolute/path/to/mneme-plugin/opencode/plugin.js"]
+}
+```
+
+Verify with `opencode mcp list`: the `mneme` server should show as connected.
+The plugin registers the server, the commands and the skills itself, so
+nothing else goes into the config.
+
+Every mneme verb is a slash command named `/mneme-<name>` — `/mneme-setup`,
+`/mneme-plan`, `/mneme-dev` and the rest, a hyphen where Claude Code writes a
+colon. `mneme-diary` and `mneme-prompt` are also skills the model may load on
+its own, as in Claude Code.
+
+The context line above a menu is not read in OpenCode: where Claude Code
+shows a figure, it prints `окно: н/д — OpenCode: расход токенов не читается`.
+
 ## figura
 
 figura is the second plugin of this marketplace. It builds technical A4 PDF

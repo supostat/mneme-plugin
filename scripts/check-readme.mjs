@@ -7,6 +7,8 @@
 // Its ## figura section must carry figura's install command, its skill, its
 // own prerequisites and every dependency failure line exactly as figura's code
 // prints it, so the troubleshooting table cannot drift from the code.
+// Its ## OpenCode section must carry the path of the adapter's plugin file,
+// and that file must exist: the path is the whole install instruction.
 // Every bundle's README.md is that bundle's reference: it must stay free of
 // version literals, which drift the moment automation bumps the bundle's
 // plugin.json. mneme's plugin/README.md must also keep the "Landing: site/"
@@ -141,6 +143,21 @@ if (rootReadme !== null) {
   }
 }
 
+const OPENCODE_HEADING = '## OpenCode';
+const OPENCODE_PLUGIN_FILE = 'opencode/plugin.js';
+
+if (rootReadme !== null) {
+  const opencodeSection = sectionOf(rootReadme, OPENCODE_HEADING);
+  if (opencodeSection === undefined) {
+    failures.push(`README.md: no "${OPENCODE_HEADING}" section — the OpenCode adapter has no install instruction`);
+  } else if (!opencodeSection.includes(OPENCODE_PLUGIN_FILE)) {
+    failures.push(
+      `README.md: the ${OPENCODE_HEADING} section lacks "${OPENCODE_PLUGIN_FILE}" — the plugin line of opencode.json points at that file`,
+    );
+  }
+  load(OPENCODE_PLUGIN_FILE);
+}
+
 const figuraLauncher = load(FIGURA_LAUNCHER);
 for (const failure of DOCUMENTED_LAUNCHER_FAILURES.filter((candidate) => figuraLauncher !== null && !figuraLauncher.includes(`fail "${candidate}`))) {
   failures.push(`${FIGURA_LAUNCHER}: no longer fails with "${failure}" — rewrite that row of the ${FIGURA_HEADING} troubleshooting table`);
@@ -181,5 +198,5 @@ if (failures.length > 0) {
   process.exit(1);
 }
 console.log(
-  'README check passed: install/troubleshooting invariants hold, the design-server prerequisites sit inside Quick start after the mandatory ones, the figura section carries its install command, skill, prerequisites and every dependency line as the code prints it, and every bundle reference is version-literal-free.',
+  'README check passed: install/troubleshooting invariants hold, the design-server prerequisites sit inside Quick start after the mandatory ones, the figura section carries its install command, skill, prerequisites and every dependency line as the code prints it, the OpenCode section names the plugin file of the adapter, and every bundle reference is version-literal-free.',
 );

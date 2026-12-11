@@ -23,6 +23,7 @@ export const BUNDLE_SCRIPTS_DIRECTORY = join(repositoryRoot, 'plugin', 'scripts'
 export const ADAPTER_DIRECTORY = join(repositoryRoot, 'opencode');
 export const MODEL_INVOCATION_BAN = 'disable-model-invocation: true';
 export const ADAPTER_NAME_PREFIX = 'mneme-';
+export const MODEL_TOOL_PREFIX = 'mneme_';
 export const ARGUMENTS_TAIL = 'ARGUMENTS: $ARGUMENTS';
 
 export const PREAMBLE = [
@@ -62,7 +63,7 @@ export function replacementTable(skillNames) {
       pattern: literalPattern(PROMPT_COMMAND_EXISTS_CHECK),
       replacement: `the name stands in the generated roster, ${commandRoster}: no such name, no command (a name\n  like agent-grill dies here).`,
     },
-    { label: 'MCP tool prefix', pattern: literalPattern('mcp__plugin_mneme_memory__'), replacement: 'mneme_' },
+    { label: 'MCP tool prefix', pattern: literalPattern('mcp__plugin_mneme_memory__'), replacement: MODEL_TOOL_PREFIX },
     {
       label: 'skill and command names',
       pattern: new RegExp(`mneme:(?=(?:${longestNameFirst})(?![a-z0-9-]))|(?<=/)mneme:(?![a-z0-9])`, 'g'),
