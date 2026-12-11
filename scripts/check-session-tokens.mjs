@@ -38,7 +38,11 @@
 //  (24) S2 SILENT-COST: --agent opencode with --mark and with --delta prints nothing, and the
 //       mark Claude Code took under the same key stays as it was;
 //  (25) S3 UNKNOWN-AGENT: --agent other, and --agent with no name, print nothing in menu mode
-//       and in a RUN-COST mode alike.
+//       and in a RUN-COST mode alike;
+//  (26) TREE-CALLS: every form of the call the OpenCode tree (opencode/command, opencode/skills)
+//       carries runs as written, only the project root filled in: a menu form prints the refusal,
+//       a --delta form prints nothing, a --mark form prints nothing and leaves the mark Claude
+//       Code took under the same key.
 // S4 DEFAULT is cases (1)-(22): they run without the flag and stay as they were.
 // The exit code of the script under test must be 0 in EVERY case — fail-open is the contract.
 // runScript SCRUBS MNEME_CONTEXT_WINDOW from the child env (a developer's global declaration
@@ -63,10 +67,15 @@ import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { ADAPTER_DIRECTORY, readAdapterTree } from './build-opencode.mjs';
+
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const scriptUnderTest = join(repoRoot, 'plugin', 'scripts', 'session-tokens.mjs');
 const fixtureRoot = join(tmpdir(), `mneme-session-tokens-check-${process.pid}-${Date.now()}`);
 const uniq = `${process.pid}-${Date.now()}`;
+
+const TREE_CALL_FORM = /session-tokens\.mjs ((?:[^\s`]+ )*[^\s`]+)/g;
+const TREE_PROJECT_ROOT_PLACEHOLDER = '<корень-проекта>';
 
 const failures = [];
 
@@ -103,19 +112,19 @@ function makeProject(name) {
 // The script under test reads MNEME_CONTEXT_WINDOW from its env, and spawnSync INHERITS the
 // checker's env: a developer who declared the variable globally would silently poison EVERY case.
 // So the default runner scrubs it, and a declaration is supplied only through the explicit wrapper.
-function runScriptWithDeclaredWindow(declaredWindow, cwd, ...extraArgs) {
+function runScriptArguments(declaredWindow, scriptArguments) {
   const childEnv = { ...process.env };
   delete childEnv.MNEME_CONTEXT_WINDOW;
   if (declaredWindow !== null) childEnv.MNEME_CONTEXT_WINDOW = declaredWindow;
-  const result = spawnSync(
-    'node',
-    [scriptUnderTest, '--cwd', cwd, '--projects-dir', fixtureRoot, ...extraArgs],
-    { encoding: 'utf8', env: childEnv },
-  );
+  const result = spawnSync('node', [scriptUnderTest, ...scriptArguments], { encoding: 'utf8', env: childEnv });
   if (result.status !== 0) {
-    failures.push(`fail-open broken: exit ${result.status} for --cwd ${cwd} (stderr: ${result.stderr.trim()})`);
+    failures.push(`fail-open broken: exit ${result.status} for ${scriptArguments.join(' ')} (stderr: ${result.stderr.trim()})`);
   }
   return result.stdout.trim();
+}
+
+function runScriptWithDeclaredWindow(declaredWindow, cwd, ...extraArgs) {
+  return runScriptArguments(declaredWindow, ['--cwd', cwd, '--projects-dir', fixtureRoot, ...extraArgs]);
 }
 
 function runScript(cwd, ...extraArgs) {
@@ -426,6 +435,42 @@ function setMtime(path, msAgo) {
   expect('nameless-agent-silent', runScript(cwd, '--agent'), '');
 }
 
+// (26) TREE-CALLS
+{
+  const { cwd, transcriptDir } = makeProject('agent-opencode-tree');
+  const transcript = join(transcriptDir, `session-agentopencodetree-${uniq}.jsonl`);
+  writeFileSync(transcript, usageLine('msg-oct0', FABLE, 1_000, 500, 3_000, 0));
+  expect('opencode-tree-fixture-readable-without-flag', runScript(cwd), 'контекст ≈4k/1M · 0%');
+  const treeCallForms = [
+    ...new Set(
+      [...readAdapterTree(ADAPTER_DIRECTORY).values()].flatMap((treeFileText) =>
+        [...treeFileText.matchAll(TREE_CALL_FORM)].map((treeCall) => treeCall[1]),
+      ),
+    ),
+  ];
+  if (treeCallForms.length === 0) failures.push('opencode-tree-calls: the tree carries no session-tokens call');
+  treeCallForms.forEach((treeCallForm, formNumber) => {
+    const writtenArguments = treeCallForm.split(' ');
+    const runTreeCall = () =>
+      runScriptArguments(null, [
+        ...writtenArguments.map((argument) => (argument === TREE_PROJECT_ROOT_PLACEHOLDER ? cwd : argument)),
+        '--projects-dir',
+        fixtureRoot,
+      ]);
+    if (writtenArguments.includes('--mark')) {
+      const markedKey = writtenArguments[writtenArguments.indexOf('--mark') + 1];
+      expect(`opencode-tree-claude-mark «${treeCallForm}»`, runScript(cwd, '--mark', markedKey), '');
+      appendFileSync(transcript, usageLine(`msg-oct${formNumber + 1}`, FABLE, 2, 2_000, 20_000, 0));
+      expect(`opencode-tree-mark-silent «${treeCallForm}»`, runTreeCall(), '');
+      expect(`opencode-tree-mark-leaves-claude-mark «${treeCallForm}»`, runScript(cwd, '--delta', markedKey), 'прогон ~2k out · 1 турн');
+    } else if (writtenArguments.includes('--delta')) {
+      expect(`opencode-tree-delta-silent «${treeCallForm}»`, runTreeCall(), '');
+    } else {
+      expect(`opencode-tree-refusal «${treeCallForm}»`, runTreeCall(), 'окно: н/д — OpenCode: расход токенов не читается');
+    }
+  });
+}
+
 rmSync(fixtureRoot, { recursive: true, force: true });
 
 const behaviorOnly = process.argv.includes('--behavior');
@@ -570,4 +615,4 @@ if (failures.length > 0) {
   for (const failure of failures) console.error(`  - ${failure}`);
   process.exit(1);
 }
-console.log(`check-session-tokens OK (behavior: 26 cases${behaviorOnly ? '' : `, anchors: norm + RUN-COST bearers + ${REPLICA_SKILLS.length} replicas + carve-outs + negation guards`})`);
+console.log(`check-session-tokens OK (behavior: 27 cases${behaviorOnly ? '' : `, anchors: norm + RUN-COST bearers + ${REPLICA_SKILLS.length} replicas + carve-outs + negation guards`})`);
