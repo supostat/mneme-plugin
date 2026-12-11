@@ -32,7 +32,14 @@
 //  (20) a CONFIRMED table limit contradicted by an observed window above it is dropped too;
 //  (21) a model switch mid-transcript: the denominator follows the TAIL model, not the majority;
 //  (22) a mark under one model and a delta under another keep turns NON-NEGATIVE (turns count
-//       unique records of ANY real model, not of the window model).
+//       unique records of ANY real model, not of the window model);
+//  (23) S1 REFUSE: --agent opencode prints «окно: н/д — OpenCode: расход токенов не читается»
+//       where the same cwd holds a transcript that prints the normal line without the flag;
+//  (24) S2 SILENT-COST: --agent opencode with --mark and with --delta prints nothing, and the
+//       mark Claude Code took under the same key stays as it was;
+//  (25) S3 UNKNOWN-AGENT: --agent other, and --agent with no name, print nothing in menu mode
+//       and in a RUN-COST mode alike.
+// S4 DEFAULT is cases (1)-(22): they run without the flag and stay as they were.
 // The exit code of the script under test must be 0 in EVERY case — fail-open is the contract.
 // runScript SCRUBS MNEME_CONTEXT_WINDOW from the child env (a developer's global declaration
 // would poison every case); runScriptWithDeclaredWindow is the only door that sets it.
@@ -389,6 +396,36 @@ function setMtime(path, msAgo) {
   expect('turns-across-model-switch', runScript(cwd, '--delta', 'run-switch'), 'прогон ~6k out · 2 турн');
 }
 
+// (23) S1 REFUSE
+{
+  const { cwd, transcriptDir } = makeProject('agent-opencode');
+  writeFileSync(join(transcriptDir, `session-agentopencode-${uniq}.jsonl`), usageLine('msg-oc1', FABLE, 1_000, 500, 3_000, 0));
+  expect('opencode-fixture-readable-without-flag', runScript(cwd), 'контекст ≈4k/1M · 0%');
+  expect('opencode-refusal', runScript(cwd, '--agent', 'opencode'), 'окно: н/д — OpenCode: расход токенов не читается');
+}
+
+// (24) S2 SILENT-COST
+{
+  const { cwd, transcriptDir } = makeProject('agent-opencode-cost');
+  const transcript = join(transcriptDir, `session-agentopencodecost-${uniq}.jsonl`);
+  writeFileSync(transcript, usageLine('msg-occ1', FABLE, 2, 3_000, 10_000, 0));
+  expect('opencode-cost-claude-mark-silent', runScript(cwd, '--mark', 'run-shared'), '');
+  appendFileSync(transcript, usageLine('msg-occ2', FABLE, 2, 2_000, 20_000, 0));
+  expect('opencode-mark-silent', runScript(cwd, '--agent', 'opencode', '--mark', 'run-shared'), '');
+  expect('opencode-delta-silent', runScript(cwd, '--agent', 'opencode', '--delta', 'run-shared'), '');
+  expect('opencode-mark-leaves-claude-mark', runScript(cwd, '--delta', 'run-shared'), 'прогон ~2k out · 1 турн');
+}
+
+// (25) S3 UNKNOWN-AGENT
+{
+  const { cwd, transcriptDir } = makeProject('agent-unknown');
+  writeFileSync(join(transcriptDir, `session-agentunknown-${uniq}.jsonl`), usageLine('msg-ua1', FABLE, 1_000, 500, 3_000, 0));
+  expect('unknown-agent-fixture-readable-without-flag', runScript(cwd), 'контекст ≈4k/1M · 0%');
+  expect('unknown-agent-menu-silent', runScript(cwd, '--agent', 'other'), '');
+  expect('unknown-agent-delta-silent', runScript(cwd, '--agent', 'other', '--delta', 'run-none'), '');
+  expect('nameless-agent-silent', runScript(cwd, '--agent'), '');
+}
+
 rmSync(fixtureRoot, { recursive: true, force: true });
 
 const behaviorOnly = process.argv.includes('--behavior');
@@ -533,4 +570,4 @@ if (failures.length > 0) {
   for (const failure of failures) console.error(`  - ${failure}`);
   process.exit(1);
 }
-console.log(`check-session-tokens OK (behavior: 23 cases${behaviorOnly ? '' : `, anchors: norm + RUN-COST bearers + ${REPLICA_SKILLS.length} replicas + carve-outs + negation guards`})`);
+console.log(`check-session-tokens OK (behavior: 26 cases${behaviorOnly ? '' : `, anchors: norm + RUN-COST bearers + ${REPLICA_SKILLS.length} replicas + carve-outs + negation guards`})`);

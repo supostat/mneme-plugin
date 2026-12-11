@@ -53,6 +53,10 @@
 //                               boundary — overridable so the checker can point at fixtures.
 //       --mark <key> | --delta <key>         RUN-COST modes (norm bearers only).
 //       --label <слово>                      delta-line prefix instead of «прогон» (e.g. допрос).
+//       --agent <имя>           the agent whose session asks, when it is not Claude Code: nothing
+//                               is read or written. opencode prints the refusal «окно: н/д —
+//                               OpenCode: расход токенов не читается» in menu mode and nothing in
+//                               the RUN-COST modes; any other name prints nothing.
 
 import { closeSync, existsSync, openSync, readFileSync, readSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
@@ -64,6 +68,9 @@ const CACHE_SCHEMA = 3;
 const SEEN_LRU_SIZE = 64;
 const SYNTHETIC_MODEL = '<synthetic>';
 const DECLARED_WINDOW_VARIABLE = 'MNEME_CONTEXT_WINDOW';
+const AGENT_FLAG = '--agent';
+const OPENCODE_AGENT = 'opencode';
+const OPENCODE_REFUSAL_LINE = 'окно: н/д — OpenCode: расход токенов не читается';
 
 // A row carries EITHER a confirmedLimit (verified in practice) OR ambiguousVariants (the model
 // ships in several window sizes and the transcript cannot tell them apart). Never both.
@@ -263,6 +270,10 @@ function main() {
   const markRunId = argValue('--mark');
   const deltaRunId = argValue('--delta');
   const runCostMode = markRunId !== null || deltaRunId !== null;
+  if (process.argv.includes(AGENT_FLAG)) {
+    if (argValue(AGENT_FLAG) === OPENCODE_AGENT && !runCostMode) console.log(OPENCODE_REFUSAL_LINE);
+    return;
+  }
   const transcriptDir = join(projectsDir, mungeCwd(cwd));
 
   if (!existsSync(transcriptDir)) {
