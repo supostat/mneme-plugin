@@ -1,17 +1,20 @@
 #!/usr/bin/env node
 // Guard of the OpenCode adapter tree: opencode/command and opencode/skills hold exactly what
-// scripts/build-opencode.mjs makes of plugin/skills, by the rules R1-R9. A self-check on fixtures
-// in tmpdir first proves every rule red on its own break.
+// scripts/build-opencode.mjs makes of plugin/skills, and opencode/plugin.js registers exactly
+// those files, by the rules R1-R10. A self-check on fixtures in tmpdir first proves every rule
+// red on its own break.
 //
 // Usage: node scripts/check-opencode-adapter.mjs
 
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import process from 'node:process';
+import { pathToFileURL } from 'node:url';
 
 import {
   ADAPTER_DIRECTORY,
+  ADAPTER_NAME_PREFIX,
   ARGUMENTS_TAIL,
   BUNDLE_SCRIPTS_DIRECTORY,
   COMMAND_DIRECTORY_NAME,
@@ -19,6 +22,7 @@ import {
   PREAMBLE,
   PROMPT_COMMAND_EXISTS_CHECK,
   PROMPT_SIBLING_SKILL_READ_GRANT,
+  SKILLS_DIRECTORY_NAME,
   SOURCE_SKILLS_DIRECTORY,
   commandPath,
   generateTree,
@@ -29,6 +33,7 @@ import {
 } from './build-opencode.mjs';
 
 const SOURCE_FILE_NAME = 'SKILL.md';
+const PLUGIN_FILE_NAME = 'plugin.js';
 const FRONTMATTER_FENCE = '---\n';
 const FRONTMATTER_CLOSING = '\n---\n';
 const COMMAND_FRONTMATTER_KEYS = ['description'];
@@ -60,6 +65,9 @@ const TEMPLATE_HAZARDS = [
 ];
 
 const isCommandFile = (filePath) => filePath.startsWith(`${COMMAND_DIRECTORY_NAME}/`);
+const commandFilePath = (commandName) => `${COMMAND_DIRECTORY_NAME}/${commandName}.md`;
+const commandFileOf = (registeredEntry) =>
+  `${FRONTMATTER_FENCE}description: ${JSON.stringify(registeredEntry.description)}${FRONTMATTER_CLOSING}\n${registeredEntry.template}\n`;
 
 function frontmatterKeysAndTemplate(fileText) {
   const closingAt = fileText.indexOf(FRONTMATTER_CLOSING, FRONTMATTER_FENCE.length);
@@ -83,7 +91,15 @@ function sourceSkillsOf(sourceSkillsDirectory) {
     });
 }
 
-function observe({ sourceSkillsDirectory, adapterDirectory, bundleScriptsDirectory }) {
+async function registrationOf(adapterDirectory) {
+  const pluginModule = await import(pathToFileURL(join(adapterDirectory, PLUGIN_FILE_NAME)).href);
+  const hooks = await pluginModule.default.server({ directory: adapterDirectory });
+  const config = {};
+  await hooks.config(config);
+  return { commands: config.command ?? {}, skillPaths: config.skills?.paths ?? [] };
+}
+
+async function observe({ sourceSkillsDirectory, adapterDirectory, bundleScriptsDirectory }) {
   const generated = generateTree(sourceSkillsDirectory);
   return {
     sourceSkills: sourceSkillsOf(sourceSkillsDirectory),
@@ -93,6 +109,8 @@ function observe({ sourceSkillsDirectory, adapterDirectory, bundleScriptsDirecto
     diskFiles: readAdapterTree(adapterDirectory),
     bundleScriptNames: readdirSync(bundleScriptsDirectory),
     preamble: PREAMBLE,
+    skillsDirectory: join(adapterDirectory, SKILLS_DIRECTORY_NAME),
+    registration: await registrationOf(adapterDirectory),
   };
 }
 
@@ -203,6 +221,31 @@ const rules = [
           .map((scriptName) => `${filePath} names scripts/${scriptName}, which the bundle does not hold`),
       ),
   },
+  {
+    id: 'R10 REGISTERED',
+    failures: (facts) => {
+      const registeredFiles = Object.entries(facts.registration.commands).map(([commandName, registeredEntry]) => ({
+        filePath: commandFilePath(commandName),
+        fileText: commandFileOf(registeredEntry),
+      }));
+      const registeredPaths = registeredFiles.map((registered) => registered.filePath);
+      const registeredSkillPaths = facts.registration.skillPaths.join(', ');
+      return [
+        ...[...facts.diskFiles.keys()]
+          .filter((filePath) => isCommandFile(filePath) && !registeredPaths.includes(filePath))
+          .map((filePath) => `the plugin does not register ${filePath}`),
+        ...registeredFiles.flatMap((registered) => {
+          if (!facts.diskFiles.has(registered.filePath)) return [`the plugin registers ${registered.filePath}, which is not on disk`];
+          return facts.diskFiles.get(registered.filePath) === registered.fileText
+            ? []
+            : [`the plugin registers ${registered.filePath} with another description or template`];
+        }),
+        ...(registeredSkillPaths === facts.skillsDirectory
+          ? []
+          : [`the plugin registers the skill paths «${registeredSkillPaths}», not «${facts.skillsDirectory}»`]),
+      ];
+    },
+  },
 ];
 
 const namedFailures = (facts) =>
@@ -238,7 +281,7 @@ allowed-tools: [Read]
 `;
 const FIXTURE_BUNDLE_SCRIPT = 'session-tokens.mjs';
 
-const temporaryRoot = mkdtempSync(join(tmpdir(), 'mneme-opencode-adapter-'));
+const temporaryRoot = realpathSync(mkdtempSync(join(tmpdir(), 'mneme-opencode-adapter-')));
 let fixtureCount = 0;
 
 function buildFixture({ userOnlySource = USER_ONLY_SOURCE, modelInvocableSource = MODEL_INVOCABLE_SOURCE } = {}) {
@@ -257,43 +300,43 @@ function buildFixture({ userOnlySource = USER_ONLY_SOURCE, modelInvocableSource 
   mkdirSync(directories.bundleScriptsDirectory, { recursive: true });
   writeFileSync(join(directories.bundleScriptsDirectory, FIXTURE_BUNDLE_SCRIPT), '');
   writeTree(directories.adapterDirectory, generateTree(directories.sourceSkillsDirectory).files);
+  copyFileSync(join(ADAPTER_DIRECTORY, PLUGIN_FILE_NAME), join(directories.adapterDirectory, PLUGIN_FILE_NAME));
   return directories;
 }
 
 const fixtureFacts = (sources) => observe(buildFixture(sources));
 const withUserOnlyLine = (line) => fixtureFacts({ userOnlySource: `${USER_ONLY_SOURCE}\n${line}\n` });
 
-function inBothTrees(rewriteFiles) {
-  const facts = fixtureFacts();
-  return {
-    ...facts,
-    generatedFiles: rewriteFiles(new Map(facts.generatedFiles)),
-    diskFiles: rewriteFiles(new Map(facts.diskFiles)),
-  };
+async function inBothTrees(rewriteFiles) {
+  const directories = buildFixture();
+  const rewrittenFiles = rewriteFiles(generateTree(directories.sourceSkillsDirectory).files);
+  writeTree(directories.adapterDirectory, rewrittenFiles);
+  return { ...(await observe(directories)), generatedFiles: rewrittenFiles };
 }
 
 const fileRewritten = (filePath, rewriteText) => (files) => files.set(filePath, rewriteText(files.get(filePath)));
 
-function onDisk(changeAdapterDirectory) {
+async function onDisk(changeAdapterDirectory) {
   const directories = buildFixture();
   changeAdapterDirectory(directories.adapterDirectory);
-  return { directories, facts: observe(directories) };
+  return { directories, facts: await observe(directories) };
 }
 
-function withPreambleMissing(term) {
-  const facts = fixtureFacts();
+async function withPreambleMissing(term) {
   const shortPreamble = PREAMBLE.replaceAll(term, () => 'something else');
-  const withShortPreamble = (files) =>
-    new Map([...files].map(([filePath, fileText]) => [filePath, fileText.replace(PREAMBLE, () => shortPreamble)]));
-  return {
-    ...facts,
-    preamble: shortPreamble,
-    generatedFiles: withShortPreamble(facts.generatedFiles),
-    diskFiles: withShortPreamble(facts.diskFiles),
-  };
+  const facts = await inBothTrees(
+    (files) => new Map([...files].map(([filePath, fileText]) => [filePath, fileText.replace(PREAMBLE, () => shortPreamble)])),
+  );
+  return { ...facts, preamble: shortPreamble };
+}
+
+async function withRegistration(changeRegistration) {
+  const facts = await fixtureFacts();
+  return { ...facts, registration: changeRegistration(facts.registration) };
 }
 
 const userOnlyCommand = commandPath(USER_ONLY_SKILL);
+const userOnlyCommandName = `${ADAPTER_NAME_PREFIX}${USER_ONLY_SKILL}`;
 const modelInvocableSkill = skillPath(MODEL_INVOCABLE_SKILL);
 
 const selfCheckCases = [
@@ -379,7 +422,7 @@ const selfCheckCases = [
   },
   {
     label: 'an extra key in a command frontmatter',
-    expectedRed: ['R5 FRONTMATTER'],
+    expectedRed: ['R5 FRONTMATTER', 'R10 REGISTERED'],
     facts: () =>
       inBothTrees(fileRewritten(userOnlyCommand, (fileText) => fileText.replace(FRONTMATTER_FENCE, () => `${FRONTMATTER_FENCE}agent: build\n`))),
   },
@@ -427,25 +470,29 @@ const selfCheckCases = [
   {
     label: 'an extra file in the command directory',
     expectedRed: ['R8 EXACT-TREE'],
-    facts: () =>
-      onDisk((adapterDirectory) =>
-        copyFileSync(join(adapterDirectory, userOnlyCommand), join(adapterDirectory, commandPath('ghost'))),
+    facts: async () =>
+      (
+        await onDisk((adapterDirectory) =>
+          copyFileSync(join(adapterDirectory, userOnlyCommand), join(adapterDirectory, commandPath('ghost'))),
+        )
       ).facts,
   },
   {
     label: 'a command file missing from disk',
     expectedRed: ['R8 EXACT-TREE'],
-    facts: () => onDisk((adapterDirectory) => rmSync(join(adapterDirectory, userOnlyCommand))).facts,
+    facts: async () => (await onDisk((adapterDirectory) => rmSync(join(adapterDirectory, userOnlyCommand)))).facts,
   },
   {
     label: 'a skill file changed on disk',
     expectedRed: ['R8 EXACT-TREE'],
-    facts: () =>
-      onDisk((adapterDirectory) =>
-        writeFileSync(
-          join(adapterDirectory, modelInvocableSkill),
-          readFileSync(join(adapterDirectory, modelInvocableSkill), 'utf8').replace('Every file', () => 'Each file'),
-        ),
+    facts: async () =>
+      (
+        await onDisk((adapterDirectory) =>
+          writeFileSync(
+            join(adapterDirectory, modelInvocableSkill),
+            readFileSync(join(adapterDirectory, modelInvocableSkill), 'utf8').replace('Every file', () => 'Each file'),
+          ),
+        )
       ).facts,
   },
   {
@@ -453,11 +500,52 @@ const selfCheckCases = [
     expectedRed: ['R9 SCRIPT-EXISTS'],
     facts: () => withUserOnlyLine('Run `node <base-dir-скилла>/../../scripts/ghost.mjs`.'),
   },
+  {
+    label: 'a command file the plugin does not register',
+    expectedRed: ['R10 REGISTERED'],
+    facts: () =>
+      withRegistration(({ commands, skillPaths }) => ({
+        commands: Object.fromEntries(Object.entries(commands).filter(([commandName]) => commandName !== userOnlyCommandName)),
+        skillPaths,
+      })),
+  },
+  {
+    label: 'a command the plugin registers without a file',
+    expectedRed: ['R10 REGISTERED'],
+    facts: () =>
+      withRegistration(({ commands, skillPaths }) => ({
+        commands: { ...commands, [`${ADAPTER_NAME_PREFIX}ghost`]: commands[userOnlyCommandName] },
+        skillPaths,
+      })),
+  },
+  {
+    label: 'a command the plugin registers with another description',
+    expectedRed: ['R10 REGISTERED'],
+    facts: () =>
+      withRegistration(({ commands, skillPaths }) => ({
+        commands: { ...commands, [userOnlyCommandName]: { ...commands[userOnlyCommandName], description: 'another description' } },
+        skillPaths,
+      })),
+  },
+  {
+    label: 'a command the plugin registers with another template',
+    expectedRed: ['R10 REGISTERED'],
+    facts: () =>
+      withRegistration(({ commands, skillPaths }) => ({
+        commands: { ...commands, [userOnlyCommandName]: { ...commands[userOnlyCommandName], template: 'another template' } },
+        skillPaths,
+      })),
+  },
+  {
+    label: 'a plugin that registers no skills directory',
+    expectedRed: ['R10 REGISTERED'],
+    facts: () => withRegistration(({ commands }) => ({ commands, skillPaths: [] })),
+  },
 ];
 
-function driftedTreeWrittenAgainFailures() {
+async function driftedTreeWrittenAgainFailures() {
   const ghostSkill = skillPath('ghost');
-  const drifted = onDisk((adapterDirectory) => {
+  const drifted = await onDisk((adapterDirectory) => {
     copyFileSync(join(adapterDirectory, userOnlyCommand), join(adapterDirectory, commandPath('ghost')));
     mkdirSync(dirname(join(adapterDirectory, ghostSkill)));
     copyFileSync(join(adapterDirectory, modelInvocableSkill), join(adapterDirectory, ghostSkill));
@@ -468,7 +556,7 @@ function driftedTreeWrittenAgainFailures() {
   if (!redRuleIds(drifted.facts).includes('R8 EXACT-TREE')) return ['the drift is not red on R8 EXACT-TREE'];
   writeTree(adapterDirectory, drifted.facts.generatedFiles);
   return [
-    ...namedFailures(observe(drifted.directories)),
+    ...namedFailures(await observe(drifted.directories)),
     ...(existsSync(dirname(join(adapterDirectory, ghostSkill))) ? [`the emptied directory of ${ghostSkill} is left on disk`] : []),
     ...(existsSync(join(adapterDirectory, 'command')) ? [] : ['the command directory is gone']),
   ];
@@ -477,11 +565,11 @@ function driftedTreeWrittenAgainFailures() {
 const failures = [];
 let realTreeFacts;
 try {
-  const completeFixtureFailures = namedFailures(fixtureFacts());
+  const completeFixtureFailures = namedFailures(await fixtureFacts());
   failures.push(...completeFixtureFailures.map((failure) => `self-check «the complete fixture»: ${failure}`));
   if (completeFixtureFailures.length === 0) {
     for (const selfCheckCase of selfCheckCases) {
-      const observedRed = redRuleIds(selfCheckCase.facts());
+      const observedRed = redRuleIds(await selfCheckCase.facts());
       if (observedRed.join(', ') !== selfCheckCase.expectedRed.join(', ')) {
         failures.push(
           `self-check «${selfCheckCase.label}»: expected red «${selfCheckCase.expectedRed.join(', ')}», observed red «${observedRed.join(', ')}»`,
@@ -489,10 +577,10 @@ try {
       }
     }
     failures.push(
-      ...driftedTreeWrittenAgainFailures().map((failure) => `self-check «a drifted tree the generator wrote again»: ${failure}`),
+      ...(await driftedTreeWrittenAgainFailures()).map((failure) => `self-check «a drifted tree the generator wrote again»: ${failure}`),
     );
   }
-  realTreeFacts = observe({
+  realTreeFacts = await observe({
     sourceSkillsDirectory: SOURCE_SKILLS_DIRECTORY,
     adapterDirectory: ADAPTER_DIRECTORY,
     bundleScriptsDirectory: BUNDLE_SCRIPTS_DIRECTORY,
@@ -509,5 +597,5 @@ if (failures.length > 0) {
 }
 const commandCount = [...realTreeFacts.diskFiles.keys()].filter(isCommandFile).length;
 console.log(
-  `OpenCode adapter check passed: ${commandCount} commands and ${realTreeFacts.diskFiles.size - commandCount} skills equal the generator's output by the rules R1-R9, ${selfCheckCases.length} self-check cases are red on exactly their rules and a drifted fixture tree is written back.`,
+  `OpenCode adapter check passed: ${commandCount} commands and ${realTreeFacts.diskFiles.size - commandCount} skills equal the generator's output and the plugin's registration by the rules R1-R10, ${selfCheckCases.length} self-check cases are red on exactly their rules and a drifted fixture tree is written back.`,
 );
