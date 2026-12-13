@@ -169,7 +169,11 @@ function createFixture({
   }
   if (launcher !== null) writeExecutable(fixture.launcherFile, fakeLauncherSource(fixture.launcherLog, launcher));
   writeExecutable(join(fixture.mockProgramsDirectory, 'node'), fakeNodeSource(fixture.nodeLog, nodeBehaviour));
-  if (corpusExists) mkdirSync(join(fixture.homeDirectory, '.mneme'));
+  if (corpusExists) {
+    const corpusDirectory = join(fixture.homeDirectory, '.mneme', '-fixture-project');
+    mkdirSync(corpusDirectory, { recursive: true });
+    writeFileSync(join(corpusDirectory, 'manifest.json'), '{}\n');
+  }
   if (designExists) {
     mkdirSync(dirname(fixture.designedFile), { recursive: true });
     writeFileSync(join(dirname(fixture.designedFile), 'tokens.css'), ':root {\n  --paper: #e8e6df;\n}\n');
@@ -363,6 +367,23 @@ const cases = [
         corpusExists: false,
         launcher: { survey: printsLines(ORIENTATION_LINE), diary: printsLines(DIARY_LINE) },
       });
+      const [, request] = await replay(fixture, [userMessage(ROOT_SESSION), modelRequest(ROOT_SESSION)]);
+      return [
+        ...unlessEqual('launcher calls', linesOf(fixture.launcherLog), []),
+        ...unlessEqual('system', systemAfter(request), [BASE_SYSTEM_PROMPT]),
+      ];
+    },
+  },
+  {
+    rule: 'P6 CORPUS-GUARD',
+    label: 'a .mneme holding only the engine cache and the no-node marker',
+    failures: async () => {
+      const fixture = createFixture({
+        corpusExists: false,
+        launcher: { survey: printsLines(ORIENTATION_LINE), diary: printsLines(DIARY_LINE) },
+      });
+      mkdirSync(join(fixture.homeDirectory, '.mneme', 'bin', '0.0.0'), { recursive: true });
+      writeFileSync(join(fixture.homeDirectory, NO_NODE_MARKER), '');
       const [, request] = await replay(fixture, [userMessage(ROOT_SESSION), modelRequest(ROOT_SESSION)]);
       return [
         ...unlessEqual('launcher calls', linesOf(fixture.launcherLog), []),

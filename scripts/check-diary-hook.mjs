@@ -6,14 +6,16 @@
 // silent on every other outcome. Three sections:
 //
 //   STRUCTURE — hooks.json: UserPromptSubmit holds exactly one group with exactly one command;
-//     the command STARTS with the corpus guard (GUARD-ORDER: `[ -d "$HOME/.mneme" ] || exit 0; `
-//     before anything is spawned), invokes scripts/diary-due.sh through ${CLAUDE_PLUGIN_ROOT},
+//     the command STARTS with the corpus guard (GUARD-ORDER:
+//     `set -- "$HOME"/.mneme/*/manifest.json; [ -f "$1" ] || exit 0; ` before anything is
+//     spawned: a corpus is a directory under $HOME/.mneme carrying manifest.json), invokes scripts/diary-due.sh through ${CLAUDE_PLUGIN_ROOT},
 //     and carries a numeric timeout within the budget — the hook runs on EVERY prompt. The
 //     SessionStart, PostToolUse and Stop groups are still present (their content is pinned by
 //     their own gates).
 //   WRAPPER — the REAL hooks.json command under /bin/sh against a fixture plugin root holding
 //     the real diary-due.sh and a FAKE launcher: (a) no $HOME/.mneme → silence and the launcher
-//     is never called (the guard fires first); (b) a line with `"` and `\` inside a recall
+//     is never called (the guard fires first); (a2) only the engine cache bin/<version> and the
+//     no-node marker under $HOME/.mneme → the same silence, neither is a corpus; (b) a line with `"` and `\` inside a recall
 //     query → valid JSON whose additionalContext equals the line byte for byte and which
 //     carries NO systemMessage; (c) an empty answer → silence; (d) a failing launcher (exit 1)
 //     → silence, nothing on stderr; (e) an engine without the subcommand (exit 2 with usage on
@@ -39,7 +41,7 @@ const repoRoot = resolve(scriptsDir, '..');
 const pluginRoot = join(repoRoot, 'plugin');
 const failures = [];
 
-const GUARD_PREFIX = '[ -d "$HOME/.mneme" ] || exit 0; ';
+const GUARD_PREFIX = 'set -- "$HOME"/.mneme/*/manifest.json; [ -f "$1" ] || exit 0; ';
 const WRAPPER_INVOCATION = '${CLAUDE_PLUGIN_ROOT}/scripts/diary-due.sh';
 const TIMEOUT_BUDGET_SECONDS = 5;
 const PINNED_HOOK_GROUPS = ['SessionStart', 'PostToolUse', 'Stop'];
@@ -147,7 +149,16 @@ const makeFixture = (name) => {
   return { root, fixtureRoot, home, cwd, mockbin, launcherPath: join(fixtureRoot, 'bin', 'launch.sh') };
 };
 
-const withCorpusRoot = (fixture) => mkdirSync(join(fixture.home, '.mneme'), { recursive: true });
+const withCorpus = (fixture) => {
+  const corpusDirectory = join(fixture.home, '.mneme', '-fixture-project');
+  mkdirSync(corpusDirectory, { recursive: true });
+  writeFileSync(join(corpusDirectory, 'manifest.json'), '{}\n');
+};
+
+const withEngineCacheAndNoNodeMarker = (fixture) => {
+  mkdirSync(join(fixture.home, '.mneme', 'bin', ENGINE_VERSION), { recursive: true });
+  writeFileSync(join(fixture.home, '.mneme', 'design-lint-no-node'), '');
+};
 
 const runHook = (fixture) =>
   spawnSync('/bin/sh', ['-c', diaryCommand], {
@@ -205,9 +216,22 @@ try {
     },
   );
   scenario(
+    'cache',
+    (fixture) => {
+      withEngineCacheAndNoNodeMarker(fixture);
+      writeExecutable(fixture.launcherPath, fakeLauncher(answerLine));
+    },
+    (fixture, result) => {
+      expectSilence('(a2) engine-cache-only', result);
+      if (existsSync(join(fixture.fixtureRoot, 'bin', 'launcher.log'))) {
+        failures.push('(a2) engine-cache-only: the launcher was spawned although $HOME/.mneme holds only the engine cache and the no-node marker — neither is a corpus');
+      }
+    },
+  );
+  scenario(
     'line',
     (fixture) => {
-      withCorpusRoot(fixture);
+      withCorpus(fixture);
       writeExecutable(fixture.launcherPath, fakeLauncher(answerLine));
     },
     (fixture, result) => {
@@ -220,7 +244,7 @@ try {
   scenario(
     'empty',
     (fixture) => {
-      withCorpusRoot(fixture);
+      withCorpus(fixture);
       writeExecutable(fixture.launcherPath, fakeLauncher(answerSilence));
     },
     (_fixture, result) => expectSilence('(c) empty-answer', result),
@@ -228,7 +252,7 @@ try {
   scenario(
     'failing',
     (fixture) => {
-      withCorpusRoot(fixture);
+      withCorpus(fixture);
       writeExecutable(fixture.launcherPath, fakeLauncher(answerFailure));
     },
     (_fixture, result) => expectSilence('(d) failing-launcher', result),
@@ -236,7 +260,7 @@ try {
   scenario(
     'usage',
     (fixture) => {
-      withCorpusRoot(fixture);
+      withCorpus(fixture);
       writeExecutable(fixture.launcherPath, fakeLauncher(answerUsage));
     },
     (_fixture, result) => expectSilence('(e) engine-without-subcommand', result),
@@ -250,7 +274,7 @@ try {
   scenario(
     'dev',
     (fixture) => {
-      withCorpusRoot(fixture);
+      withCorpus(fixture);
       installRealLauncher(fixture);
       writeExecutable(join(fixture.fixtureRoot, 'bin', 'mneme'), fakeBinary);
     },
@@ -259,7 +283,7 @@ try {
   scenario(
     'production',
     (fixture) => {
-      withCorpusRoot(fixture);
+      withCorpus(fixture);
       installRealLauncher(fixture);
       writeFileSync(join(fixture.fixtureRoot, 'bin', 'release.json'), releasePin);
       const cacheDir = join(fixture.home, '.mneme', 'bin', ENGINE_VERSION);
@@ -277,7 +301,7 @@ try {
   scenario(
     'nopin',
     (fixture) => {
-      withCorpusRoot(fixture);
+      withCorpus(fixture);
       installRealLauncher(fixture);
       writeExecutable(join(fixture.mockbin, 'curl'), mockCurl);
     },
@@ -299,5 +323,5 @@ if (failures.length > 0) {
 }
 
 console.log(
-  'Diary hook check passed: guard first in the single UserPromptSubmit command, timeout within budget, the other hook groups untouched, the wrapper is silent without a corpus root, on an empty answer, on a failing launcher and on an engine without the subcommand, prints the engine line with quotes and backslashes as valid JSON without a systemMessage, and the real launcher carries it through in dev and production mode while staying silent without a pin.',
+  'Diary hook check passed: guard first in the single UserPromptSubmit command, timeout within budget, the other hook groups untouched, the wrapper is silent without a corpus (the engine cache alone included), on an empty answer, on a failing launcher and on an engine without the subcommand, prints the engine line with quotes and backslashes as valid JSON without a systemMessage, and the real launcher carries it through in dev and production mode while staying silent without a pin.',
 );

@@ -6,12 +6,15 @@
 // stays silent on every other outcome. Three sections:
 //
 //   STRUCTURE — hooks.json: SessionStart[0].hooks[0] is still the --warm command; hooks[1]
-//     STARTS with the corpus guard (GUARD-ORDER: `[ -d "$HOME/.mneme" ] || exit 0; ` before
-//     anything is spawned), invokes scripts/session-orient.sh through ${CLAUDE_PLUGIN_ROOT},
+//     STARTS with the corpus guard (GUARD-ORDER:
+//     `set -- "$HOME"/.mneme/*/manifest.json; [ -f "$1" ] || exit 0; ` before anything is
+//     spawned: a corpus is a directory under $HOME/.mneme carrying manifest.json), invokes scripts/session-orient.sh through ${CLAUDE_PLUGIN_ROOT},
 //     and carries a numeric timeout within the budget.
 //   WRAPPER — the REAL hooks.json command under /bin/sh against a fixture plugin root holding
 //     the real session-orient.sh and a FAKE launcher: (a) no $HOME/.mneme → silence and the
-//     launcher is never called (the guard fires first); (b) a line with `"` in the branch →
+//     launcher is never called (the guard fires first); (a2) only the engine cache
+//     bin/<version> and the no-node marker under $HOME/.mneme → the same silence, neither is a
+//     corpus; (b) a line with `"` in the branch →
 //     valid JSON whose additionalContext and systemMessage equal the line byte for byte;
 //     (c) an empty answer → silence; (d) a failing launcher → silence, nothing on stderr.
 //   CHAIN — the same command with a COPY of the real launch.sh, mocks only at the binary:
@@ -35,7 +38,7 @@ const repoRoot = resolve(scriptsDir, '..');
 const pluginRoot = join(repoRoot, 'plugin');
 const failures = [];
 
-const GUARD_PREFIX = '[ -d "$HOME/.mneme" ] || exit 0; ';
+const GUARD_PREFIX = 'set -- "$HOME"/.mneme/*/manifest.json; [ -f "$1" ] || exit 0; ';
 const WRAPPER_INVOCATION = '${CLAUDE_PLUGIN_ROOT}/scripts/session-orient.sh';
 const WARM_COMMAND_SUFFIX = '/bin/launch.sh --warm';
 const TIMEOUT_BUDGET_SECONDS = 15;
@@ -136,7 +139,16 @@ const makeFixture = (name) => {
   return { root, fixtureRoot, home, cwd, mockbin, launcherPath: join(fixtureRoot, 'bin', 'launch.sh') };
 };
 
-const withCorpusRoot = (fixture) => mkdirSync(join(fixture.home, '.mneme'), { recursive: true });
+const withCorpus = (fixture) => {
+  const corpusDirectory = join(fixture.home, '.mneme', '-fixture-project');
+  mkdirSync(corpusDirectory, { recursive: true });
+  writeFileSync(join(corpusDirectory, 'manifest.json'), '{}\n');
+};
+
+const withEngineCacheAndNoNodeMarker = (fixture) => {
+  mkdirSync(join(fixture.home, '.mneme', 'bin', ENGINE_VERSION), { recursive: true });
+  writeFileSync(join(fixture.home, '.mneme', 'design-lint-no-node'), '');
+};
 
 const runHook = (fixture) =>
   spawnSync('/bin/sh', ['-c', orientCommand], {
@@ -194,9 +206,22 @@ try {
     },
   );
   scenario(
+    'cache',
+    (fixture) => {
+      withEngineCacheAndNoNodeMarker(fixture);
+      writeExecutable(fixture.launcherPath, fakeLauncher(answerLine));
+    },
+    (fixture, result) => {
+      expectSilence('(a2) engine-cache-only', result);
+      if (existsSync(join(fixture.fixtureRoot, 'bin', 'launcher.log'))) {
+        failures.push('(a2) engine-cache-only: the launcher was spawned although $HOME/.mneme holds only the engine cache and the no-node marker — neither is a corpus');
+      }
+    },
+  );
+  scenario(
     'line',
     (fixture) => {
-      withCorpusRoot(fixture);
+      withCorpus(fixture);
       writeExecutable(fixture.launcherPath, fakeLauncher(answerLine));
     },
     (fixture, result) => {
@@ -209,7 +234,7 @@ try {
   scenario(
     'empty',
     (fixture) => {
-      withCorpusRoot(fixture);
+      withCorpus(fixture);
       writeExecutable(fixture.launcherPath, fakeLauncher(answerSilence));
     },
     (_fixture, result) => expectSilence('(c) empty-answer', result),
@@ -217,7 +242,7 @@ try {
   scenario(
     'failing',
     (fixture) => {
-      withCorpusRoot(fixture);
+      withCorpus(fixture);
       writeExecutable(fixture.launcherPath, fakeLauncher(answerFailure));
     },
     (_fixture, result) => expectSilence('(d) failing-launcher', result),
@@ -231,7 +256,7 @@ try {
   scenario(
     'dev',
     (fixture) => {
-      withCorpusRoot(fixture);
+      withCorpus(fixture);
       installRealLauncher(fixture);
       writeExecutable(join(fixture.fixtureRoot, 'bin', 'mneme'), fakeBinary);
     },
@@ -240,7 +265,7 @@ try {
   scenario(
     'production',
     (fixture) => {
-      withCorpusRoot(fixture);
+      withCorpus(fixture);
       installRealLauncher(fixture);
       writeFileSync(join(fixture.fixtureRoot, 'bin', 'release.json'), releasePin);
       const cacheDir = join(fixture.home, '.mneme', 'bin', ENGINE_VERSION);
@@ -258,7 +283,7 @@ try {
   scenario(
     'nopin',
     (fixture) => {
-      withCorpusRoot(fixture);
+      withCorpus(fixture);
       installRealLauncher(fixture);
       writeExecutable(join(fixture.mockbin, 'curl'), mockCurl);
     },
@@ -280,5 +305,5 @@ if (failures.length > 0) {
 }
 
 console.log(
-  'Orientation hook check passed: guard first in hooks.json, timeout within budget, the wrapper is silent without a corpus root, on an empty answer and on a failing launcher, prints the engine line as valid JSON with a quoted branch, and the real launcher carries it through in dev and production mode while staying silent without a pin.',
+  'Orientation hook check passed: guard first in hooks.json, timeout within budget, the wrapper is silent without a corpus (the engine cache alone included), on an empty answer and on a failing launcher, prints the engine line as valid JSON with a quoted branch, and the real launcher carries it through in dev and production mode while staying silent without a pin.',
 );

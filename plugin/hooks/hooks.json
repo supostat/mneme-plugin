@@ -11,7 +11,7 @@
           },
           {
             "type": "command",
-            "command": "[ -d \"$HOME/.mneme\" ] || exit 0; sh \"${CLAUDE_PLUGIN_ROOT}/scripts/session-orient.sh\"",
+            "command": "set -- \"$HOME\"/.mneme/*/manifest.json; [ -f \"$1\" ] || exit 0; sh \"${CLAUDE_PLUGIN_ROOT}/scripts/session-orient.sh\"",
             "timeout": 15,
             "statusMessage": "mneme: orientation line for this branch"
           }
@@ -48,7 +48,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "[ -d \"$HOME/.mneme\" ] || exit 0; sh \"${CLAUDE_PLUGIN_ROOT}/scripts/diary-due.sh\"",
+            "command": "set -- \"$HOME\"/.mneme/*/manifest.json; [ -f \"$1\" ] || exit 0; sh \"${CLAUDE_PLUGIN_ROOT}/scripts/diary-due.sh\"",
             "timeout": 2,
             "statusMessage": "mneme: diary line for this prompt"
           }

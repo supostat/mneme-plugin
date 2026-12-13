@@ -13,9 +13,10 @@
 # unsupported platform), an engine without the subcommand (exit 2 with usage),
 # a silent binary (nothing to note, no corpus, a broken .mneme.json) or any
 # other fault means an empty stdout and exit 0 — the hook never delays a
-# prompt. The hooks.json command guards `[ -d "$HOME/.mneme" ]` BEFORE this
-# script runs, so a machine without any mneme corpus never spawns it. stdin is
-# not read, as in session-orient.sh.
+# prompt. The hooks.json command guards on a corpus manifest,
+# `$HOME/.mneme/*/manifest.json`, BEFORE this script runs, so a machine without
+# any mneme corpus never spawns it — the engine cache `$HOME/.mneme/bin` alone
+# does not count as a corpus. stdin is not read, as in session-orient.sh.
 #
 # The line carries recall queries, which may contain `"` and `\`; the engine
 # folds control characters and line separators into spaces, so the JSON

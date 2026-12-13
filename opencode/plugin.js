@@ -17,6 +17,7 @@ const COMMAND_FILE_SHAPE = /^---\ndescription: (".*")\n---\n\n([\s\S]*)\n$/;
 const FILE_WRITING_TOOLS = ['edit', 'write'];
 const DESIGN_DIRECTORY_NAME = 'design';
 const CORPUS_ROOT_NAME = '.mneme';
+const CORPUS_MANIFEST_NAME = 'manifest.json';
 const NO_NODE_MARKER_NAME = 'design-lint-no-node';
 const NO_NODE_NOTICE =
   'design-lint is not running: no node on PATH. Install Node.js to enable the mneme design advisory hook; this notice appears once.';
@@ -80,6 +81,14 @@ async function launcherLine(engineCommand, projectDirectory, budgetMs) {
     budgetMs,
   });
   return printed === undefined ? '' : printed.split('\n')[0];
+}
+
+function corpusExistsOnMachine() {
+  const corpusRoot = join(homedir(), CORPUS_ROOT_NAME);
+  return (
+    existsSync(corpusRoot) &&
+    readdirSync(corpusRoot).some((entryName) => existsSync(join(corpusRoot, entryName, CORPUS_MANIFEST_NAME)))
+  );
 }
 
 function noNodeNoticeOncePerMachine() {
@@ -152,7 +161,7 @@ export default {
       }),
 
       'chat.message': failOpen(async ({ sessionID }) => {
-        if (!existsSync(join(homedir(), CORPUS_ROOT_NAME))) return;
+        if (!corpusExistsOnMachine()) return;
         if (!(await isRootSession(sessionID))) return;
         if (!orientedSessions.has(sessionID)) {
           orientedSessions.add(sessionID);

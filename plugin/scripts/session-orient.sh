@@ -11,8 +11,9 @@
 # unsupported platform), a silent binary (no unfinished run on this branch,
 # detached HEAD, no corpus, a broken .mneme.json) or any other fault means an
 # empty stdout and exit 0 — the hook never delays or breaks a session. The
-# hooks.json command guards `[ -d "$HOME/.mneme" ]` BEFORE this script runs,
-# so a machine without any mneme corpus never spawns it.
+# hooks.json command guards on a corpus manifest, `$HOME/.mneme/*/manifest.json`,
+# BEFORE this script runs, so a machine without any mneme corpus never spawns
+# it — the engine cache `$HOME/.mneme/bin` alone does not count as a corpus.
 #
 # The line carries the branch name, which git lets contain `"`; backslashes
 # and control characters cannot occur (git rejects them, the engine refuses
