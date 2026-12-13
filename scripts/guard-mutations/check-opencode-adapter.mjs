@@ -22,4 +22,18 @@ export const mutations = [
     replace: "    if (skill.name !== 'resume') files.set(commandPath(skill.name), commandFileText(description, body));",
     expect: "R8 EXACT-TREE: command/mneme-resume.md is on disk but not in the generator's output",
   },
+  {
+    label: 'a tree file writes a bundle script path outside double quotes',
+    file: 'opencode/command/mneme-map.md',
+    find: 'node "$MNEME_PLUGIN_ROOT/scripts/project-graph.mjs" --root',
+    replace: 'node $MNEME_PLUGIN_ROOT/scripts/project-graph.mjs --root',
+    expect: 'R11 QUOTED-SCRIPT-PATH: command/mneme-map.md writes «$MNEME_PLUGIN_ROOT/scripts/project-graph.mjs» outside double quotes',
+  },
+  {
+    label: 'the generator stops quoting a bundle script path',
+    file: 'scripts/build-opencode.mjs',
+    find: `replacement: '"$MNEME_PLUGIN_ROOT/scripts/$<scriptName>"',`,
+    replace: `replacement: '$MNEME_PLUGIN_ROOT/scripts/$<scriptName>',`,
+    expect: "R8 EXACT-TREE: command/mneme-map.md differs from the generator's output",
+  },
 ];

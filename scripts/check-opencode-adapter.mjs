@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Guard of the OpenCode adapter tree: opencode/command and opencode/skills hold exactly what
 // scripts/build-opencode.mjs makes of plugin/skills, and opencode/plugin.js registers exactly
-// those files, by the rules R1-R10. A self-check on fixtures in tmpdir first proves every rule
+// those files, by the rules R1-R11. A self-check on fixtures in tmpdir first proves every rule
 // red on its own break.
 //
 // Usage: node scripts/check-opencode-adapter.mjs
@@ -64,6 +64,8 @@ const TEMPLATE_HAZARDS = [
   { name: 'a file reference', pattern: /(?<![\w`])@[^\s`]*/ },
 ];
 
+const standsInDoubleQuotes = (text, reference) =>
+  text[reference.index - 1] === '"' && text[reference.index + reference[0].length] === '"';
 const isCommandFile = (filePath) => filePath.startsWith(`${COMMAND_DIRECTORY_NAME}/`);
 const commandFilePath = (commandName) => `${COMMAND_DIRECTORY_NAME}/${commandName}.md`;
 const commandFileOf = (registeredEntry) =>
@@ -245,6 +247,15 @@ const rules = [
           : [`the plugin registers the skill paths «${registeredSkillPaths}», not «${facts.skillsDirectory}»`]),
       ];
     },
+  },
+  {
+    id: 'R11 QUOTED-SCRIPT-PATH',
+    failures: (facts) =>
+      diskFileFailures(facts, (filePath, fileText) =>
+        [...fileText.matchAll(BUNDLE_SCRIPT_REFERENCE)]
+          .filter((reference) => !standsInDoubleQuotes(fileText, reference))
+          .map((reference) => `${filePath} writes «${reference[0]}» outside double quotes, so a plugin root with a space splits it`),
+      ),
   },
 ];
 
@@ -541,6 +552,16 @@ const selfCheckCases = [
     expectedRed: ['R10 REGISTERED'],
     facts: () => withRegistration(({ commands }) => ({ commands, skillPaths: [] })),
   },
+  {
+    label: 'a bundle script path written outside double quotes',
+    expectedRed: ['R11 QUOTED-SCRIPT-PATH'],
+    facts: () =>
+      inBothTrees(
+        fileRewritten(userOnlyCommand, (fileText) =>
+          fileText.replace('"$MNEME_PLUGIN_ROOT/scripts/session-tokens.mjs"', () => '$MNEME_PLUGIN_ROOT/scripts/session-tokens.mjs'),
+        ),
+      ),
+  },
 ];
 
 async function driftedTreeWrittenAgainFailures() {
@@ -597,5 +618,5 @@ if (failures.length > 0) {
 }
 const commandCount = [...realTreeFacts.diskFiles.keys()].filter(isCommandFile).length;
 console.log(
-  `OpenCode adapter check passed: ${commandCount} commands and ${realTreeFacts.diskFiles.size - commandCount} skills equal the generator's output and the plugin's registration by the rules R1-R10, ${selfCheckCases.length} self-check cases are red on exactly their rules and a drifted fixture tree is written back.`,
+  `OpenCode adapter check passed: ${commandCount} commands and ${realTreeFacts.diskFiles.size - commandCount} skills equal the generator's output and the plugin's registration by the rules R1-R11, ${selfCheckCases.length} self-check cases are red on exactly their rules and a drifted fixture tree is written back.`,
 );

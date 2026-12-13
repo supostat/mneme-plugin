@@ -825,7 +825,7 @@ at all, so there is no header for the line to head.
 The literal invocation (dev's base dir is `plugin/skills/dev`, so the script is two levels up):
 
 ```
-node $MNEME_PLUGIN_ROOT/scripts/session-tokens.mjs --agent opencode --cwd <корень-проекта>
+node "$MNEME_PLUGIN_ROOT/scripts/session-tokens.mjs" --agent opencode --cwd <корень-проекта>
 ```
 
 Fail-open is ABSOLUTE: the script always exits 0 and may print nothing — a menu is NEVER delayed,
@@ -861,7 +861,7 @@ dev's three call points, all with the run_id captured at start:
   existing-run resume path alike), call ONCE:
 
   ```
-  node $MNEME_PLUGIN_ROOT/scripts/session-tokens.mjs --agent opencode --cwd <корень-проекта> --mark <run_id>
+  node "$MNEME_PLUGIN_ROOT/scripts/session-tokens.mjs" --agent opencode --cwd <корень-проекта> --mark <run_id>
   ```
 
   The call is SILENT by design; never wait on or render its output.
@@ -869,7 +869,7 @@ dev's three call points, all with the run_id captured at start:
 - BEFORE RENDERING A COMMIT BLOCK, and ON THE `RUN COMPLETE` TERMINAL — call:
 
   ```
-  node $MNEME_PLUGIN_ROOT/scripts/session-tokens.mjs --agent opencode --cwd <корень-проекта> --delta <run_id>
+  node "$MNEME_PLUGIN_ROOT/scripts/session-tokens.mjs" --agent opencode --cwd <корень-проекта> --delta <run_id>
   ```
 
   and paste whatever it printed VERBATIM: into the commit block as its данные-строка, and into

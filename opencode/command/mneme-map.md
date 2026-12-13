@@ -52,7 +52,7 @@ finished run (`### RUN-SPEC`). dev's MAP-HANDOFF finale prints it after `RUN COM
   `diary_facts` answered `status complete` (`### RUN-SPEC`) — read-only by construction: it
   renders the spec the run's start recorded and writes nothing.
 - Bash: THREE carve-outs and nothing else — (1) the graph script,
-  `node $MNEME_PLUGIN_ROOT/scripts/project-graph.mjs …`; (2) in UPDATE mode the read-only
+  `node "$MNEME_PLUGIN_ROOT/scripts/project-graph.mjs" …`; (2) in UPDATE mode the read-only
   calls of Step 1's DIFF RULE, `git diff --name-only <commit>` and
   `git ls-files --others --exclude-standard`, to intersect stored anchors with the files changed
   since a section was written, the working tree included; (3) the session-tokens script: the
@@ -102,7 +102,7 @@ user there, verbatim, and no step before it reads them.
 Right after the answer, call the RUN-COST mark ONCE, silently (`### RUN-COST`):
 
 ```
-node $MNEME_PLUGIN_ROOT/scripts/session-tokens.mjs --agent opencode --cwd <корень-проекта> --mark map-<project-slug>
+node "$MNEME_PLUGIN_ROOT/scripts/session-tokens.mjs" --agent opencode --cwd <корень-проекта> --mark map-<project-slug>
 ```
 
 `<project-slug>` is the last path segment of the project root (`mneme-plugin` for
@@ -144,7 +144,7 @@ and the finale names its slug, or the engine's degradation line verbatim.
 PRIMARY:
 
 ```
-node $MNEME_PLUGIN_ROOT/scripts/project-graph.mjs --root <корень-проекта> --out <scratchpad>/project-graph.json
+node "$MNEME_PLUGIN_ROOT/scripts/project-graph.mjs" --root <корень-проекта> --out <scratchpad>/project-graph.json
 ```
 
 UPDATE — the graph is narrowed to what changed since the map was written, the working tree
@@ -322,13 +322,13 @@ points:
 - RIGHT AFTER STEP 0 (the graph and every spawn are part of the map's cost), call ONCE, silently:
 
   ```
-  node $MNEME_PLUGIN_ROOT/scripts/session-tokens.mjs --agent opencode --cwd <корень-проекта> --mark map-<project-slug>
+  node "$MNEME_PLUGIN_ROOT/scripts/session-tokens.mjs" --agent opencode --cwd <корень-проекта> --mark map-<project-slug>
   ```
 
 - ON THE FINALE, call:
 
   ```
-  node $MNEME_PLUGIN_ROOT/scripts/session-tokens.mjs --agent opencode --cwd <корень-проекта> --delta map-<project-slug> --label карта
+  node "$MNEME_PLUGIN_ROOT/scripts/session-tokens.mjs" --agent opencode --cwd <корень-проекта> --delta map-<project-slug> --label карта
   ```
 
   and paste the output VERBATIM as the finale's RUN-COST line. The normal form:
@@ -349,7 +349,7 @@ placeholders, never reinvent the structure. Display as plain markdown (NOT insid
 
 TOKEN-LINE — compact replica (norm: dev's `### TOKEN-LINE`): every DECISION block OPENS with the
 token-spend line — before rendering the menu run the read-only call
-`node $MNEME_PLUGIN_ROOT/scripts/session-tokens.mjs --agent opencode --cwd <корень-проекта>` and paste its
+`node "$MNEME_PLUGIN_ROOT/scripts/session-tokens.mjs" --agent opencode --cwd <корень-проекта>` and paste its
 output VERBATIM above the chips (`контекст ≈574k/1M · 57%`, or a degradation
 `окно: н/д — <причина>`); EMPTY output → no line. Fail-open is absolute: the script always exits
 0 and NEVER delays or breaks a menu — a missing line is the degradation, never a wait.

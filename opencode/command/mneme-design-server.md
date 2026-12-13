@@ -13,7 +13,7 @@ description: "start, stop or inspect the Melete design server for the current pr
 # /mneme-design-server — Bring the Melete design server up for this project
 
 A THIN WRAPPER over the bundled POSIX-sh launcher. The skill makes exactly ONE Bash call —
-`sh $MNEME_PLUGIN_ROOT/scripts/design-server.sh <команда> [аргументы]` — and renders the lines
+`sh "$MNEME_PLUGIN_ROOT/scripts/design-server.sh" <команда> [аргументы]` — and renders the lines
 that call printed. Every decision about state (is the pid alive, did /health answer, is the
 checkout known, was the browser opened) lives INSIDE the script, which a gate covers scenario by
 scenario. The skill adds ZERO logic of its own: no probing, no retrying, no second call, no guessing
@@ -43,7 +43,7 @@ so the skill passes no project path and never derives one.
 ## Permissions (VIOLATION = ABORT)
 
 - Bash: YES, but ONLY the single invocation
-  `sh $MNEME_PLUGIN_ROOT/scripts/design-server.sh <команда> [аргументы]`. Any other Bash — a
+  `sh "$MNEME_PLUGIN_ROOT/scripts/design-server.sh" <команда> [аргументы]`. Any other Bash — a
   probe of the pid, a `curl` of /health, a `kill`, a `git` call, a second invocation "to check" — is
   a VIOLATION: the script already did all of it and its lines are the answer.
 - Read: YES — to show the user a file the script's error line points at (`.melete/server.out`,

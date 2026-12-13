@@ -40,7 +40,8 @@
 //  (25) S3 UNKNOWN-AGENT: --agent other, and --agent with no name, print nothing in menu mode
 //       and in a RUN-COST mode alike;
 //  (26) TREE-CALLS: every form of the call the OpenCode tree (opencode/command, opencode/skills)
-//       carries runs as written, only the project root filled in: a menu form prints the refusal,
+//       carries, its script path in double quotes, runs as written, only the project root filled
+//       in: a menu form prints the refusal,
 //       a --delta form prints nothing, a --mark form prints nothing and leaves the mark Claude
 //       Code took under the same key.
 // S4 DEFAULT is cases (1)-(22): they run without the flag and stay as they were.
@@ -74,7 +75,7 @@ const scriptUnderTest = join(repoRoot, 'plugin', 'scripts', 'session-tokens.mjs'
 const fixtureRoot = join(tmpdir(), `mneme-session-tokens-check-${process.pid}-${Date.now()}`);
 const uniq = `${process.pid}-${Date.now()}`;
 
-const TREE_CALL_FORM = /session-tokens\.mjs ((?:[^\s`]+ )*[^\s`]+)/g;
+const TREE_CALL_FORM = /session-tokens\.mjs" ((?:[^\s`]+ )*[^\s`]+)/g;
 const TREE_PROJECT_ROOT_PLACEHOLDER = '<корень-проекта>';
 
 const failures = [];

@@ -41,6 +41,7 @@ export const PROMPT_SIBLING_SKILL_READ_GRANT =
 export const PROMPT_COMMAND_EXISTS_CHECK =
   'Read `<base-dir-скилла>/../<имя>/SKILL.md`: no file, no command (a name\n  like agent-grill dies here).';
 
+const NAMED_GROUP_PLACEHOLDER = /\$<(\w+)>/g;
 const literalPattern = (text) => new RegExp(text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'g');
 
 export const commandPath = (skillName) => `${COMMAND_DIRECTORY_NAME}/${ADAPTER_NAME_PREFIX}${skillName}.md`;
@@ -71,14 +72,14 @@ export function replacementTable(skillNames) {
     },
     { label: 'plugin root variable', pattern: literalPattern('$CLAUDE_PLUGIN_ROOT'), replacement: '$MNEME_PLUGIN_ROOT' },
     {
-      label: 'bundle scripts directory',
-      pattern: literalPattern('<base-dir-скилла>/../../scripts/'),
-      replacement: '$MNEME_PLUGIN_ROOT/scripts/',
+      label: 'bundle script path, quoted',
+      pattern: /<base-dir-скилла>\/\.\.\/\.\.\/scripts\/(?<scriptName>[\w.-]+)/g,
+      replacement: '"$MNEME_PLUGIN_ROOT/scripts/$<scriptName>"',
     },
     {
       label: 'session-tokens agent',
-      pattern: literalPattern('session-tokens.mjs --cwd'),
-      replacement: 'session-tokens.mjs --agent opencode --cwd',
+      pattern: literalPattern('session-tokens.mjs" --cwd'),
+      replacement: 'session-tokens.mjs" --agent opencode --cwd',
     },
     { label: 'instructions file', pattern: literalPattern('CLAUDE.md'), replacement: '<instructions-file>' },
   ];
@@ -116,9 +117,9 @@ function readSourceSkills(sourceSkillsDirectory) {
 function replacedByTable(text, table, tableHitCounts) {
   return table.reduce(
     (replacedText, entry) =>
-      replacedText.replace(entry.pattern, () => {
+      replacedText.replace(entry.pattern, (...matchParts) => {
         tableHitCounts.set(entry.label, tableHitCounts.get(entry.label) + 1);
-        return entry.replacement;
+        return entry.replacement.replace(NAMED_GROUP_PLACEHOLDER, (placeholder, groupName) => matchParts.at(-1)[groupName]);
       }),
     text,
   );
