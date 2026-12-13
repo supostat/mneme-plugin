@@ -138,9 +138,13 @@
 //       Step 1 states the diff rule dev replicates (both literals and `uncommitted_files`), neither
 //       skill keeps the old `<commit>..HEAD`, and both Permissions grant the untracked listing;
 //       (v7) map's Step 1 carries the COMMIT-WAIT paragraph, the finale counts «ждёт коммита <W>»
-//       and Rules carry its bullet. (j) pins dev's map_list and workflow_spec, map's diary_facts
-//       and workflow_spec, and resume's two read-only engine tools; (q2) refuses a route that
-//       composes `map run`.
+//       and Rules carry its bullet; (v8) map's Step 1 carries the COVERED-SKIP paragraph, which
+//       re-describes a covered cluster by the diff of its own section's commit, «never the union»,
+//       reports a cluster «with no such path» as «принято ранее», and no longer tests the
+//       cluster's `changed_files` against the anchors alone; the several-commits item keeps
+//       «each commit's own list» for it. (j) pins dev's map_list and workflow_spec,
+//       map's diary_facts and workflow_spec, and resume's two read-only engine tools; (q2)
+//       refuses a route that composes `map run`.
 //   (w) HEAD-LINT-RUN — plan runs the draft's lint criteria against HEAD before the review menu.
 //       (w1) the `**HEAD-LINT-RUN` definition stands at a line start inside Step 6, and its
 //       paragraph carries every load-bearing clause: the lint class («carry no problems»), the
@@ -524,6 +528,13 @@ const sectionOf = (text, heading) => {
   const bodyStart = text.indexOf('\n', start) + 1;
   const nextHeading = new RegExp(`^#{1,${level}} `, 'm').exec(text.slice(bodyStart));
   return text.slice(start, nextHeading === null ? undefined : bodyStart + nextHeading.index);
+};
+const listItemOpenedBy = (text, opening) => {
+  const start = text.search(opening);
+  if (start === -1) return null;
+  const [firstLine, ...followingLines] = text.slice(start).split('\n');
+  const end = followingLines.findIndex((line) => line.trim() === '' || /^(?:- |\d+\. )/.test(line));
+  return [firstLine, ...(end === -1 ? followingLines : followingLines.slice(0, end))].join('\n');
 };
 const paragraphOpenedBy = (text, opening) => {
   const start = text.search(opening);
@@ -946,6 +957,9 @@ const COMMIT_FIRST_ANCHORS = [
 ];
 const COMMIT_WAIT_ANCHORS = ['reads the files from disk', 'stamps the section with the project HEAD', 'no spawn', 'ждёт коммита'];
 const COMMIT_WAIT_COUNT = 'ждёт коммита <W>';
+const COVERED_SKIP_ANCHORS = ["section's own `commit:`", 'never the union', 'with no such path'];
+const KEPT_COMMIT_LISTS = "each commit's own list";
+const RETIRED_COVERED_SKIP_TEST = 'its `changed_files` intersect those anchors';
 const MAP_RUN_FORM = '/mneme:map run <run_id>';
 const RUN_SPEC_ANCHORS = ['diary_facts { run_id }', 'status complete', 'workflow_spec { run_id }', 'the `knowledge:` block', 'spec none'];
 const RUN_INVARIANTS_ANCHORS = ['executable done-when', 'never counts', 'the code wins', '## Открытые вопросы'];
@@ -1047,6 +1061,25 @@ if (!/^- COMMIT-WAIT\b/m.test(sectionOf(mapText, /^## Rules$/m) ?? '')) {
   failures.push('map: no `- COMMIT-WAIT` bullet in Rules');
 }
 
+// (v8)
+const mapStepOneText = sectionOf(mapText, /^### Step 1:/m) ?? '';
+const coveredSkipParagraph = paragraphOpenedBy(mapStepOneText, /^COVERED-SKIP:/m);
+if (coveredSkipParagraph === null) {
+  failures.push('map: no COVERED-SKIP paragraph at a line start in Step 1 — a covered cluster has no rule for when it is re-described');
+} else {
+  const coveredSkip = normalize(coveredSkipParagraph);
+  for (const anchor of COVERED_SKIP_ANCHORS.filter((literal) => !coveredSkip.includes(literal))) {
+    failures.push(`map: COVERED-SKIP does not say «${anchor}» — restore the clause: a covered cluster is re-described by the diff of its own section's commit`);
+  }
+  if (coveredSkip.includes(RETIRED_COVERED_SKIP_TEST)) {
+    failures.push(`map: COVERED-SKIP still says «${RETIRED_COVERED_SKIP_TEST}» — remove it: with several commits that union re-describes a section untouched since its own commit`);
+  }
+}
+const distinctCommitsItem = normalize(listItemOpenedBy(mapStepOneText, /^- several distinct commits\b/m) ?? '');
+if (!distinctCommitsItem.includes(KEPT_COMMIT_LISTS)) {
+  failures.push(`map: Step 1's several-commits item does not say «${KEPT_COMMIT_LISTS}» — COVERED-SKIP would point at lists the step no longer keeps`);
+}
+
 // (w) HEAD-LINT-RUN: plan runs the draft's lint criteria against HEAD before the review menu
 const HEAD_LINT_RUN_START = /^\*\*HEAD-LINT-RUN\b/m;
 const HEAD_LINT_RUN_ANCHORS = [
@@ -1101,13 +1134,6 @@ if (!/^- HEAD-LINT-RUN\b/m.test(sectionOf(planText, /^## Rules$/m) ?? '')) {
 }
 
 // (x) ANCHORS-ONE-CALL: dev, map and plan read the map's anchors in one call and a body only where it is consumed
-const listItemOpenedBy = (text, opening) => {
-  const start = text.search(opening);
-  if (start === -1) return null;
-  const [firstLine, ...followingLines] = text.slice(start).split('\n');
-  const end = followingLines.findIndex((line) => line.trim() === '' || /^(?:- |\d+\. )/.test(line));
-  return [firstLine, ...(end === -1 ? followingLines : followingLines.slice(0, end))].join('\n');
-};
 const ANCHORS_CALL = 'map_list { anchors: true }';
 const ANCHORS_FORM = '{ anchors: true }';
 const OVERVIEW_CALL = 'map_list {}';
@@ -1270,5 +1296,5 @@ if (failures.length > 0) {
 }
 
 console.log(
-  'Handoff-finale sync check passed: finale classes declared, handoff menus in place, staging grants curated, contract replicas aligned, no stale markers, MENU-CONTEXT replicas aligned and unweakened, SPEC-REVIEW-MENU replicas aligned with self-endorsement barred, invoked bundle scripts present, allowed-tools grants matching their contracts, the handoff phrase shared by design and plan, resume free of event-log markers, RESOLVE-INDEX replicas aligned and never retried, the map contract anchored where it is consumed, the model-invocable registry pinned to exactly the diary and prompt skills, the diary contract anchored in dev\'s terminal and the diary skill with its skill-candidate rule, and every command the skills name and hand over resolved to the bundle\'s own — real names, route templates shaped like their targets\' arguments, handoff lines byte-identical across finales, prompt\'s triggers and self-check labels, every entry named in setup\'s finale, and the spec line shapes replicated in plan and fix, each checked in its review step, with the dep-edge marks in the phase title, and plan\'s evidence rules — a tool\'s self-test cases derived from its rules one to one and compared in Step 6, a sufficiency claim backed by a run in Step 3 or marked unverified, and dev\'s harvest evidence rules — an artifact claiming only what its phase observed, one mutation per spec run named against the check it broke — with the lines read before an accept recommendation in the dev and diary curations, and the dedup judge\'s contract — its card forms quoted, the supersede chip ruled and stamped in four curations, setup\'s consent and adopt anchors, and the tools they need — and the map handoff: dev\'s complete-run finale offering `/mneme:map run <run_id>` only over touched sections, map\'s run form with the run\'s spec and its code-grounded invariants, prompt never composing it, the diff rule counting the working tree in both skills, the commit before the hand-over and the clusters waiting for it — and plan\'s HEAD-LINT-RUN: lint criteria run against HEAD before the review menu under the third Bash carve-out, with their clauses, count and review line in place — and the map\'s anchors read in one call: dev\'s finale and plan\'s domain pick read no body, map reads whole only the section a cluster rewrites, and the anchor list is read whole-element in all three — and the run\'s spec taken from the engine: dev frames every phase with it and starts by slug, map and resume read it in one call, diary names it, and no skill computes the corpus path.',
+  'Handoff-finale sync check passed: finale classes declared, handoff menus in place, staging grants curated, contract replicas aligned, no stale markers, MENU-CONTEXT replicas aligned and unweakened, SPEC-REVIEW-MENU replicas aligned with self-endorsement barred, invoked bundle scripts present, allowed-tools grants matching their contracts, the handoff phrase shared by design and plan, resume free of event-log markers, RESOLVE-INDEX replicas aligned and never retried, the map contract anchored where it is consumed, the model-invocable registry pinned to exactly the diary and prompt skills, the diary contract anchored in dev\'s terminal and the diary skill with its skill-candidate rule, and every command the skills name and hand over resolved to the bundle\'s own — real names, route templates shaped like their targets\' arguments, handoff lines byte-identical across finales, prompt\'s triggers and self-check labels, every entry named in setup\'s finale, and the spec line shapes replicated in plan and fix, each checked in its review step, with the dep-edge marks in the phase title, and plan\'s evidence rules — a tool\'s self-test cases derived from its rules one to one and compared in Step 6, a sufficiency claim backed by a run in Step 3 or marked unverified, and dev\'s harvest evidence rules — an artifact claiming only what its phase observed, one mutation per spec run named against the check it broke — with the lines read before an accept recommendation in the dev and diary curations, and the dedup judge\'s contract — its card forms quoted, the supersede chip ruled and stamped in four curations, setup\'s consent and adopt anchors, and the tools they need — and the map handoff: dev\'s complete-run finale offering `/mneme:map run <run_id>` only over touched sections, map\'s run form with the run\'s spec and its code-grounded invariants, prompt never composing it, the diff rule counting the working tree in both skills, the commit before the hand-over and the clusters waiting for it, a covered cluster re-described by its own section\'s diff — and plan\'s HEAD-LINT-RUN: lint criteria run against HEAD before the review menu under the third Bash carve-out, with their clauses, count and review line in place — and the map\'s anchors read in one call: dev\'s finale and plan\'s domain pick read no body, map reads whole only the section a cluster rewrites, and the anchor list is read whole-element in all three — and the run\'s spec taken from the engine: dev frames every phase with it and starts by slug, map and resume read it in one call, diary names it, and no skill computes the corpus path.',
 );

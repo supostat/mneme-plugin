@@ -3,6 +3,7 @@ const map = 'plugin/skills/map/SKILL.md';
 const prompt = 'plugin/skills/prompt/SKILL.md';
 const runSpecList = /^1\. Call `mcp__plugin_mneme_memory__diary_facts/m;
 const runInvariants = /^RUN-INVARIANTS\b/m;
+const coveredSkip = /^COVERED-SKIP:/m;
 
 const mapHandoffAnchorBreak = (anchor, find, replace) => ({
   label: `dev: MAP-HANDOFF drops «${anchor}»`,
@@ -262,5 +263,51 @@ export const mutations = [
     find: '- COMMIT-WAIT — a cluster',
     replace: '- COMMIT WAIT — a cluster',
     expect: 'map: no `- COMMIT-WAIT` bullet in Rules',
+  },
+  {
+    label: "map: COVERED-SKIP stops naming the section's own commit",
+    file: map,
+    within: coveredSkip,
+    find: "section's own `commit:` — then",
+    replace: "section's `commit:` — then",
+    expect: "map: COVERED-SKIP does not say «section's own `commit:`»",
+  },
+  {
+    label: 'map: COVERED-SKIP lets the union through',
+    file: map,
+    within: coveredSkip,
+    find: 'never the union',
+    replace: 'or the union',
+    expect: 'map: COVERED-SKIP does not say «never the union»',
+  },
+  {
+    label: "map: COVERED-SKIP goes back to testing the cluster's changed_files alone",
+    file: map,
+    within: coveredSkip,
+    find: 'is re-described ONLY when a path of its',
+    replace: 'is re-described ONLY when its `changed_files` intersect those anchors, or when a path of its',
+    expect: 'map: COVERED-SKIP still says «its `changed_files` intersect those anchors»',
+  },
+  {
+    label: 'map: COVERED-SKIP stops reporting a cluster with no such path',
+    file: map,
+    within: coveredSkip,
+    find: 'with no such path it is reported',
+    replace: 'otherwise it is reported',
+    expect: 'map: COVERED-SKIP does not say «with no such path»',
+  },
+  {
+    label: 'map: the COVERED-SKIP paragraph loses its name',
+    file: map,
+    find: 'COVERED-SKIP: a cluster whose',
+    replace: 'COVERED SKIP: a cluster whose',
+    expect: 'map: no COVERED-SKIP paragraph at a line start in Step 1',
+  },
+  {
+    label: "map: Step 1 stops keeping each commit's own list",
+    file: map,
+    find: "each commit's own list and the untracked list are kept",
+    replace: 'the union alone is kept',
+    expect: "map: Step 1's several-commits item does not say «each commit's own list»",
   },
 ];

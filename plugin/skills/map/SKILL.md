@@ -153,7 +153,8 @@ yet committed counts at once.
   applies the DIFF RULE itself;
 - several distinct commits → `git diff --name-only <commit>` per distinct commit and
   `git ls-files --others --exclude-standard` once, the UNION of the paths, and
-  `--changed <path,…>` on the same call;
+  `--changed <path,…>` on the same call; each commit's own list and the untracked list are kept
+  for the covered clusters;
 - a `commit:` git no longer knows (history rewritten) → the full graph, as PRIMARY, with a PROSE
   line naming the section whose commit was lost.
 
@@ -170,9 +171,14 @@ untracked: the DIFF RULE with `HEAD` in place of `<commit>`.
 COVERED-SKIP: a cluster whose `dirs` ALL lie under the anchors of a stored domain (ANCHOR-LIST; a
 directory anchor without a trailing slash covers everything inside it) is already in the map. In
 PRIMARY mode after an interruption it is reported as «принято ранее» and skipped; in UPDATE mode it
-is re-described ONLY when its `changed_files` intersect those anchors — then `map_list { id }` reads
-that section whole as the spawn's «предыдущая версия», and the put is a full replacement. A
-cluster that COMMIT-WAIT holds back gets no spawn, so its section is not read.
+is re-described ONLY when a path of its `changed_files` under those anchors changed since that
+section's own `commit:` — then `map_list { id }` reads that section whole as the spawn's
+«предыдущая версия», and the put is a full replacement; with no such path it is reported as
+«принято ранее» as well. Under `--since` every path of `changed_files` changed since the one
+commit. Under `--changed` a path counts only when it stands in the `git diff --name-only` of that
+section's commit or among the untracked files, the lists Step 1 kept — never the union, which also
+carries paths changed only since an older commit of another section. A cluster that COMMIT-WAIT
+holds back gets no spawn, so its section is not read.
 
 COMMIT-WAIT — in UPDATE mode a cluster whose `uncommitted_files` is not empty is not described
 yet: the describer reads the files from disk, while the engine stamps the section with the project
