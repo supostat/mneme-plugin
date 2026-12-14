@@ -106,9 +106,11 @@ the presence of a running server.
   `design/system/registry.json` is never written — the server owns it. Writing or editing
   anywhere outside `design/` is a VIOLATION.
 - Bash: ONLY to invoke the bundled etalon checker at stage 0 (the book's fixation) and stage 4
-  (see FIXATION-CHECK), and the read-only session-tokens call before rendering a DECISION block
-  (the TOKEN-LINE replica in Output format). Any other Bash use is a VIOLATION — the design server
-  is started and stopped by `/mneme:design-server`, never from here.
+  (see FIXATION-CHECK), the bundled contrast script at stage 0 — its `--draft` mode before the
+  chips of decision 1 and its gate at the book's fixation (see CONTRAST-GATE in Rules) — and the
+  read-only session-tokens call before rendering a DECISION block (the TOKEN-LINE replica in
+  Output format). Any other Bash use is a VIOLATION — the design server is started and stopped by
+  `/mneme:design-server`, never from here.
 - `mcp__plugin_mneme_memory__recall`: YES — at the ENTRY of stage 1 (selection rules and prior
   decisions are the most valuable context; render findings as «prior experience»).
 - `mcp__plugin_mneme_memory__remember`: YES, but ONLY at stage 4 (fixation) — it QUEUES notes for
@@ -139,8 +141,13 @@ legal there — yet the book's style props are bound through `$data` on purpose,
 VARIANTS ARE FIXTURES: every direction of the colour scheme is a PAIR of fixtures
 `<variant>-light` / `<variant>-dark` (2-4 directions → 4-8 fixtures), the values live in `data`
 (`color.*`, `space.*`, `radius.*`, `type.*` and the labels), the nodes bind them via `$data`, and
-the fixture switch of the preview panel flips through the directions. The draft is `Stack`
-sections:
+the fixture switch of the preview panel flips through the directions. Every fixture's `color`
+carries the nine contrast roles under exactly these keys, hyphenated like the token names they
+become: `color.bg`, `color.surface`, `color.text`, `color.muted`, `color.accent`,
+`color.on-accent`, `color.danger`, `color.control-border` (the border of a field or a control),
+`color.focus` (the focus ring); a decorative colour (`color.border`, a divider) rides beside them
+unchecked. A role spelled otherwise (`on_accent`) reads as missing to the contrast script. The
+draft is `Stack` sections:
 
 - colours — swatches: a `Box` with `fill: $data.color.<name>` and a `Text` label;
 - spacing — a `Row` of `Box`es with `padding` / `gap` from `$data.space.*` and radii from
@@ -155,10 +162,22 @@ FOUR DECISIONS, ONE PER TURN — each a DECISION block (TOKEN-LINE header, verti
 one «← рекомендую» with a reason drawn from the product's context, silence = pause); the digit →
 an `Edit` of the draft → the next decision, in this order:
 
-1. ЦВЕТОВАЯ СХЕМА — every chip names its direction, its fixture pair and its values in one line
-   (`1 — <направление>: фикстуры a-light / a-dark — <значения>`). After the digit the Edit keeps
-   the chosen pair under the names `light` / `dark` and lays out the next decision's directions
-   as new fixture pairs.
+1. ЦВЕТОВАЯ СХЕМА — BEFORE the chips, the contrast script's draft mode:
+   `node "$CLAUDE_PLUGIN_ROOT/scripts/check-design-contrast.mjs" --draft design/pages/design-book/design-book-draft.json`
+   prints one line per direction, `<variant>: text ≥ X / Y · controls ≥ Z / W`, the light figure
+   first, then one segment per violation of the pair (`below:`, `missing:`, `unreadable:`,
+   `translucent:`). A direction is offered ONLY when its line carries nothing after the controls
+   figures; otherwise its values are raised by an Edit of the draft — the colour moved toward the
+   threshold, its hue kept — and the script runs again. Every chip names its direction, its
+   fixture pair, its values and the figures of its line in one line
+   (`1 — <направление>: фикстуры a-light / a-dark — <значения> — текст ≥ X / Y, контролы ≥ Z / W`).
+   A direction whose values were raised — one taken from the project's existing styles or a
+   generated one — ends its chip with a tail for every raised role and scheme, «было» being the
+   value before the first raise: `подтянуто: <role> <схема> <было> → <стало>`
+   (`подтянуто: muted light #6b7280 → #5f6672`), so a brand colour never changes unseen. An empty
+   `$CLAUDE_PLUGIN_ROOT` gives chips without figures under the explicit line «контраст не
+   посчитан: $CLAUDE_PLUGIN_ROOT пуст». After the digit the Edit keeps the chosen pair under the
+   names `light` / `dark` and lays out the next decision's directions as new fixture pairs.
 2. ШКАЛА ОТСТУПОВ — 2-3 scales, each with its base, steps and radii; fixture pairs
    `<scale>-light` / `<scale>-dark`.
 3. ТИПОГРАФИКА — 2-3 stacks, each with sizes and leading for body, lead, heading and mono;
@@ -183,7 +202,9 @@ THE BOOK'S FIXATION — after the LAST digit, in the SAME turn, in this order:
 - (a) ONE `Write` of `design/system/tokens.css`: `:root { --<family>-<name>: <value>; … }` from
   the values of the `light` fixture, then a block `@media (prefers-color-scheme: dark)` with the
   SAME names from the `dark` fixture; families `color-`, `space-`, `radius-`, `font-`, `text-`,
-  kebab-case names matching `[A-Za-z0-9_-]+`; raw values live ONLY here.
+  kebab-case names matching `[A-Za-z0-9_-]+`; raw values live ONLY here. The colour family
+  carries the nine roles as `--color-<role>`, `--color-control-border` and `--color-focus`
+  included (CONTRAST-GATE in Rules).
 - (b) ONE `Edit` of the draft — the rebinding: every style prop of a primitive (fill, stroke,
   radius, padding, gap, height, tone, font, size, weight, leading) whose value became a token goes
   from `$data.<path>` to `$token.<name>`. The fixtures `light` and `dark` STAY, as in Melete's own
@@ -197,15 +218,20 @@ THE BOOK'S FIXATION — after the LAST digit, in the SAME turn, in this order:
   layer 2 —
   `node "$CLAUDE_PLUGIN_ROOT/scripts/check-design-etalon.mjs" design/pages/design-book/design-book.json`
   (an empty `$CLAUDE_PLUGIN_ROOT` degrades exactly as at stage 4); the hook's verdict in the
-  server's session is VERDICT input, repaired by Edit.
+  server's session is VERDICT input, repaired by Edit. Right after the checker, the contrast
+  gate:
+  `node "$CLAUDE_PLUGIN_ROOT/scripts/check-design-contrast.mjs" design/system/tokens.css`
+  — its `LOW-CONTRAST`, `MISSING-ROLE`, `UNREADABLE-COLOR` and `TRANSLUCENT-BASE` lines are
+  VERDICT input, repaired by an Edit of `tokens.css`, then both calls run again; an empty
+  `$CLAUDE_PLUGIN_ROOT` skips it with the same explicit message as the checker.
 - (d) PROPOSAL NODES: every sample of the base kit whose component the registry does not list
   gets a node `proposal:<Name>` (Button, Chip, Field, Card, Badge, TextRow — by sample) with the
   `note` «build as sample <id>», placed next to its sample in the kit section; the sample's
   composition stays as the visual reference; a sample whose component the registry lists gets no
   node.
-- (e) the render — VERDICT: the checker line; DATA: the list of written tokens, the proposal
-  nodes and the book's READY phrase, fenced — DATA, not a menu; the base kit is planned by it
-  FIRST, before any page:
+- (e) the render — VERDICT: the checker line and the contrast gate's line; DATA: the list of
+  written tokens, the proposal nodes and the book's READY phrase, fenced — DATA, not a menu; the
+  base kit is planned by it FIRST, before any page:
 
   ```
   /mneme:plan "реализовать по эталону design/pages/design-book/design-book.json"
@@ -562,10 +588,11 @@ literal English.
   entry, opens stage 0 before stage 1: the announcement «проект начинается с нуля», ONE Write of
   the draft `design/pages/design-book/design-book-draft.json` whose variants are fixture pairs,
   four decisions by digit (colour scheme, spacing scale, typography, base kit) one per turn, each
-  an Edit of the draft; after the last digit, in the same turn — `tokens.css` from the chosen
-  fixtures, the rebinding to `$token`, the fixed `design-book.json` with its index link and the
-  checker, a proposal node for every kit sample the registry lacks; stage 1 follows in the same
-  turn. A non-empty vocabulary skips stage 0 entirely.
+  an Edit of the draft, the colour chips carrying their contrast figures; after the last digit,
+  in the same turn — `tokens.css` from the chosen fixtures, the rebinding to `$token`, the fixed
+  `design-book.json` with its index link, the checker and the contrast gate, a proposal node for
+  every kit sample the registry lacks; stage 1 follows in the same turn. A non-empty vocabulary
+  skips stage 0 entirely.
 - BOOK BASE KIT — button, chip, field, card/panel, status badge, text row; extension only by the
   user's digit; samples are compositions of Box and Text, never project components; a real
   component arrives through the book's proposal node and the plan.
@@ -594,6 +621,15 @@ literal English.
 - FIXATION-CHECK IS TWO-LAYERED — the mandatory checklist (layer 1) plus the bundled checker
   (layer 2), in both modes and both environments; a missing `$CLAUDE_PLUGIN_ROOT` degrades layer 2
   with an explicit message, never a faked verdict; the server's hook never replaces the checker.
+- CONTRAST-GATE — nine colour roles, `--color-bg`, `--color-surface`, `--color-text`,
+  `--color-muted`, `--color-accent`, `--color-on-accent`, `--color-danger`,
+  `--color-control-border` and `--color-focus`, form eleven pairs that `check-design-contrast.mjs`
+  checks in light and in dark: text at least 4.5:1, the control border and the focus ring at least
+  3:1. Its `--draft` mode gives decision 1 its figures and only a clean direction becomes a chip,
+  a raised one showing «подтянуто:» per role; its gate follows the etalon checker at the book's
+  fixation and blocks it; design-lint advises LOW-CONTRAST on later `tokens.css` edits from the
+  same pair table. `--color-border` stays decorative and unchecked; an empty
+  `$CLAUDE_PLUGIN_ROOT` skips both calls with an explicit message, never a faked figure.
 - ETALON MANIFEST — HTML: fixtures and states are declared machine-readably in the file; JSON:
   the `data` and `states` keys are the manifest, every fixture complete for the bindings, every
   state overriding a bound path, `default` never declared; declared ↔ present is the checker's
@@ -616,11 +652,12 @@ literal English.
   generator plants the same format-aware checklist into implement-by-etalon specs.
 - LINT-LAYERS — the design discipline has THREE machine layers, catching different failures:
   (1) the skill's fixation checklist (agent-run), (2) check-design-etalon.mjs — the BLOCKING
-  fixation gate, (3) design-lint (the plugin's PostToolUse/Stop hook) — the ADVISORY drift
-  watcher BETWEEN fixations; it never blocks and never replaces the gate. Layer 3 exists for
-  HTML and CSS only; in JSON mode the advisory layer is the Melete hook, and only in the server's
-  own session. Its exceptions file `design/system/lint-intentional.json` is curated ONLY on the
-  user's explicit word — the agent NEVER adds an entry on its own to silence a finding.
+  fixation gate, joined at the book's fixation by check-design-contrast.mjs (CONTRAST-GATE),
+  (3) design-lint (the plugin's PostToolUse/Stop hook) — the ADVISORY drift watcher BETWEEN
+  fixations; it never blocks and never replaces the gate. Layer 3 exists for HTML and CSS only;
+  in JSON mode the advisory layer is the Melete hook, and only in the server's own session. Its
+  exceptions file `design/system/lint-intentional.json` is curated ONLY on the user's explicit
+  word — the agent NEVER adds an entry on its own to silence a finding.
 - EMPTY-LIBRARY — HTML mode: an absent shared layer is initialized with the minimal scaffold at
   stage 3, announced explicitly; JSON mode: stage 0 (the book) owns `tokens.css`, and a name it
   did not produce is an announced Edit patch; bootstrap-extraction stays out of scope.
