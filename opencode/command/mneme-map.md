@@ -63,7 +63,8 @@ finished run (`### RUN-SPEC`). dev's MAP-HANDOFF finale prints it after `RUN COM
   cluster, at most 4 running at once, and each one answers from the files alone: a spawn never
   calls an engine tool and never writes anything.
 - Read / Grep: YES — the main agent reads a cluster's files only to judge a draft (does the claimed
-  entry point exist, which neighbour is the right merge target) and the project's `docs/` specs for
+  entry point exist, which neighbour is the right merge target), the path of a stored anchor only
+  to learn whether its file still exists (STORED-ANCHORS), and the project's `docs/` specs for
   flows. Reading to REWRITE a draft by hand is not this skill's job: a draft the main agent
   disagrees with is re-spawned with the objection, or rejected.
 - Write / Edit: FORBIDDEN — the map lives in the corpus, and the project tree is never touched.
@@ -206,8 +207,9 @@ in this FIXED order:
 2. INPUT: the cluster object from the JSON, verbatim — `id`, `dirs`, `files`, `symbols`,
    `edges_out`, `seams`, `draft` — and, for DEPENDENCY-IDS in every mode, the ids of every
    cluster of this pass and the lines of Step 0's `map_list { anchors: true }` answer, no lines
-   when the map is empty; in UPDATE mode also the stored section body as «предыдущая версия» with
-   the `changed_files` list; in `run` mode also the RUN-SPEC block, headed «спека прогона <slug> —
+   when the map is empty; in UPDATE mode also the stored section as «предыдущая версия»:
+   its body, its anchors and its terms, as COVERED-SKIP's `map_list { id }` read them, with the
+   `changed_files` list; in `run` mode also the RUN-SPEC block, headed «спека прогона <slug> —
    контекст, не факт: факт раздела берётся только из файлов кластера», with the engine's
    degradation line verbatim in place of `<slug>` whenever the run's spec degraded.
 3. SHAPE — the etalon is the `domain-identity` skill of the boss plugin in STRUCTURE, never in
@@ -226,8 +228,14 @@ in this FIXED order:
 4. LIMITS: read a file only where its NAME does not carry its meaning; LSP (`incomingCalls`,
    `findReferences`) on at most 20 symbols, never on the whole cluster; the body is at most 3000
    code points with a non-empty first line; at most 24 terms of at most 32 code points each, no
-   duplicates, starting from `draft.terms` and adding only names the reading surfaced; anchors
-   start from `draft.anchors` — up to 5 key files may be added, a directory is never removed.
+   duplicates. With no «предыдущая версия», terms start from `draft.terms` and add only names the
+   reading surfaced; anchors start from `draft.anchors` — up to 5 key files may be added, a
+   directory is never removed. A section re-described under STORED-ANCHORS keeps what it stored:
+   anchors start from the stored anchors, and a stored anchor leaves only when its file no longer
+   exists — a file that moved off it may take its place; the stored key files count toward the 5,
+   so a section holding 5 or more keeps them and adds none; terms start from the stored terms,
+   then the names the reading surfaced, at most 24 in that order — a stored term the code no
+   longer carries may be dropped.
 5. RETURN (literal): one fenced JSON object `{ "id", "body", "anchors", "terms" }` and nothing
    else.
 
@@ -252,6 +260,11 @@ Step 0 lines or the id of a cluster of this pass. A draft naming any other id is
 with the objection — the wrong id, and the section that covers the file taken or
 `## Открытые вопросы` when none does; a second miss is reported as
 «черновик не прошёл проверку зависимостей» and the cluster is skipped — never renamed by hand.
+A re-described section is checked by STORED-ANCHORS: every stored anchor whose file still exists
+— the main agent Reads its path — stands among the draft's anchors. A draft that lost one is
+re-spawned ONCE with the objection naming the anchors it lost; a second miss is reported as
+«черновик потерял якоря раздела» and the cluster is skipped, its stored section left as it was —
+a lost anchor is never put back by hand.
 
 ### Step 3: flows — drafted by the main agent, from the edges and the specs
 
@@ -309,7 +322,7 @@ When the last section has its digit:
 
 1. `mneme_map_list {}` — pasted VERBATIM: that IS the map now.
 2. The counts: принято / переименовано / слито / отклонено / ждёт коммита, and the clusters
-   skipped as «принято ранее», «черновик не уложился в лимит» or
+   skipped as «принято ранее», «черновик не уложился в лимит», «черновик потерял якоря раздела» or
    «черновик не прошёл проверку зависимостей». In `run` mode one more line —
    `спека прогона: <slug>`, or the engine's degradation line or non-answer verbatim.
 3. The RUN-COST line — the output of `--delta map-<project-slug> --label карта`, verbatim
@@ -448,6 +461,11 @@ old id in a body accepted earlier in the same pass, and VALIDATE checks that a n
 not that its section really covers the file taken — that reading is judged by the user per
 section.
 
+STORED-ANCHORS holds the anchors, not the terms: VALIDATE compares a draft's anchors with the
+stored ones, while the terms are kept by the LIMITS item alone — the menu shows only their count,
+and a term swapped for a fixture name shows in `5 — показать целиком`. A key file chosen once
+stays while its file exists: the skill offers no way to swap a live key file for another.
+
 ### Language
 
 Print user-facing text in Russian; keep engine/protocol tokens (`map_list`, `map_put`,
@@ -477,6 +495,10 @@ Print user-facing text in Russian; keep engine/protocol tokens (`map_list`, `map
   over the Step 0 lines), a cluster of this pass only where none does, every bullet opening with
   that id in a code span; VALIDATE re-spawns a draft naming any other id once with the objection,
   then skips it as «черновик не прошёл проверку зависимостей» — never renamed by hand.
+- STORED-ANCHORS — a re-described section keeps what it stored: the describer starts from its
+  anchors and terms, a stored anchor leaves only with its file, and VALIDATE re-spawns a draft
+  that lost a live one once with the objection, then skips it as «черновик потерял якоря раздела»
+  — never put back by hand.
 - RUN-SPEC — `run <run_id>` is an UPDATE plus the finished run's spec: `diary_facts` once, and
   anything but `status complete` stops the skill; then one `workflow_spec { run_id }`, its
   Knowledge and done-when into every spawn as the engine extracted them; a degradation or a

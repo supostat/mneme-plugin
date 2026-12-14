@@ -9,7 +9,7 @@
 // TEST, not the next live episode. The same argument covers every other fact a skill's text
 // states about itself — the finale class it claims, the bundle script it invokes, the tools it is
 // granted — and each of those facts is pinned by ONE map here, never by a second copy elsewhere.
-// Twenty-eight checks:
+// Twenty-nine checks:
 //
 //   (a) every non-dev skill declares its expected FINALE-CLASS token — and never both;
 //   (b) handoff finales (plan, fix, migrate) reference HANDOFF-DECISION and carry a closing
@@ -209,6 +209,15 @@
 //       ids» is nowhere in map; (ab4) VALIDATE compares the first code span of every bullet with
 //       those ids and skips a second miss as «черновик не прошёл проверку зависимостей»; (ab5)
 //       the finale's counts name that skip; (ab6) Rules carry the `- DEPENDENCY-IDS` bullet.
+//   (ac) STORED-ANCHORS — a re-described map section keeps its stored anchors and terms. (ac1)
+//       map's INPUT item hands the describer the stored section's body, anchors and terms; (ac2)
+//       the LIMITS item starts the anchors from the stored ones, lets a stored anchor leave only
+//       with its file, counts the stored key files toward the five and starts the terms from the
+//       stored ones; (ac3) VALIDATE checks every live stored anchor against the draft, re-spawns
+//       a draft that lost one with the lost anchors named, skips a second loss as «черновик
+//       потерял якоря раздела» and never puts an anchor back by hand; (ac4) the finale's counts
+//       name that skip; (ac5) the Read permission covers a stored anchor's path; (ac6) Rules
+//       carry the `- STORED-ANCHORS` bullet.
 //
 // Dev tooling: lives at the repo ROOT, never inside plugin/ (same rule as the other check-*).
 //
@@ -1449,6 +1458,68 @@ if (!/^- DEPENDENCY-IDS\b/m.test(sectionOf(mapText, /^## Rules$/m) ?? '')) {
   failures.push('map: no `- DEPENDENCY-IDS` bullet in Rules');
 }
 
+// (ac) a re-described map section keeps its stored anchors and terms, a draft that lost a live anchor kept from the menu
+const STORED_SECTION_INPUT = 'its body, its anchors and its terms';
+const STORED_ANCHORS_LIMITS = [
+  {
+    anchor: 'anchors start from the stored anchors',
+    loss: "the describer would start from the graph's seed directories and drop the stored key files",
+  },
+  {
+    anchor: 'a stored anchor leaves only when its file no longer exists',
+    loss: "a live stored anchor could be dropped at the describer's will",
+  },
+  {
+    anchor: 'the stored key files count toward the 5',
+    loss: 'every update could add five more key files',
+  },
+  {
+    anchor: 'terms start from the stored terms, then the names the reading surfaced, at most 24 in that order',
+    loss: "the describer would start from the graph's draft terms and swap the stored ones away",
+  },
+];
+const STORED_ANCHORS_SKIP = 'черновик потерял якоря раздела';
+const STORED_ANCHORS_VALIDATION = [
+  {
+    anchor: "every stored anchor whose file still exists — the main agent Reads its path — stands among the draft's anchors",
+    loss: 'a draft that lost a stored anchor would reach the menu',
+  },
+  {
+    anchor: 'the objection naming the anchors it lost',
+    loss: 'the re-spawned describer would not learn what it dropped',
+  },
+  {
+    anchor: `«${STORED_ANCHORS_SKIP}» and the cluster is skipped`,
+    loss: 'a second loss would be offered or patched',
+  },
+  {
+    anchor: 'a lost anchor is never put back by hand',
+    loss: 'the main agent would patch a draft nobody re-read',
+  },
+];
+const STORED_ANCHOR_READ = 'the path of a stored anchor only to learn whether its file still exists';
+
+if (!normalize(listItemOpenedBy(mapStepTwo, /^2\. INPUT:/m) ?? '').includes(STORED_SECTION_INPUT)) {
+  failures.push(`map: the spawn INPUT does not hand over «${STORED_SECTION_INPUT}» of the stored section — the describer would rebuild them from the graph's draft`);
+}
+const mapLimits = normalize(listItemOpenedBy(mapStepTwo, /^4\. LIMITS:/m) ?? '');
+for (const { anchor, loss } of STORED_ANCHORS_LIMITS.filter((clause) => !mapLimits.includes(clause.anchor))) {
+  failures.push(`map: the LIMITS item does not say «${anchor}» — ${loss}; restore the STORED-ANCHORS clause in that item`);
+}
+for (const { anchor, loss } of STORED_ANCHORS_VALIDATION.filter((clause) => !mapValidation.includes(clause.anchor))) {
+  failures.push(`map: VALIDATE does not say «${anchor}» — ${loss}; restore the STORED-ANCHORS clause in that paragraph`);
+}
+if (!mapFinaleCounts.includes(STORED_ANCHORS_SKIP)) {
+  failures.push(`map: the finale's counts do not name the clusters skipped as «${STORED_ANCHORS_SKIP}» — the skip would go unreported`);
+}
+const mapReadPermission = normalize(listItemOpenedBy(sectionOf(mapText, /^## Permissions\b/m) ?? '', /^- Read \/ Grep:/m) ?? '');
+if (!mapReadPermission.includes(STORED_ANCHOR_READ)) {
+  failures.push(`map: the Read permission does not grant «${STORED_ANCHOR_READ}» — VALIDATE could not tell a live stored anchor from a dead one`);
+}
+if (!/^- STORED-ANCHORS\b/m.test(sectionOf(mapText, /^## Rules$/m) ?? '')) {
+  failures.push('map: no `- STORED-ANCHORS` bullet in Rules');
+}
+
 if (failures.length > 0) {
   console.error('Handoff-finale sync check FAILED:');
   for (const failure of failures) console.error(`  - ${failure}`);
@@ -1456,5 +1527,5 @@ if (failures.length > 0) {
 }
 
 console.log(
-  'Handoff-finale sync check passed: finale classes declared, handoff menus in place, staging grants curated, contract replicas aligned, no stale markers, MENU-CONTEXT replicas aligned and unweakened, SPEC-REVIEW-MENU replicas aligned with self-endorsement barred, invoked bundle scripts present, allowed-tools grants matching their contracts, the handoff phrase shared by design and plan, resume free of event-log markers, RESOLVE-INDEX replicas aligned and never retried, the map contract anchored where it is consumed, the model-invocable registry pinned to exactly the diary and prompt skills, the diary contract anchored in dev\'s terminal and the diary skill with its skill-candidate rule, and every command the skills name and hand over resolved to the bundle\'s own — real names, route templates shaped like their targets\' arguments, handoff lines byte-identical across finales, prompt\'s triggers and self-check labels, every entry named in setup\'s finale, and the spec line shapes replicated in plan and fix, each checked in its review step, with the dep-edge marks in the phase title, and plan\'s evidence rules — a tool\'s self-test cases derived from its rules one to one and compared in Step 6, a sufficiency claim backed by a run in Step 3 or marked unverified, and dev\'s harvest evidence rules — an artifact claiming only what its phase observed, one mutation per spec run named against the check it broke — with the lines read before an accept recommendation in the dev and diary curations, and the dedup judge\'s contract — its card forms quoted, the supersede chip ruled and stamped in four curations, setup\'s consent and adopt anchors, and the tools they need — and the map handoff: dev\'s complete-run finale offering `/mneme:map run <run_id>` only over touched sections, map\'s run form with the run\'s spec and its code-grounded invariants, prompt never composing it, the diff rule counting the working tree in both skills, the commit before the hand-over and the clusters waiting for it, a covered cluster re-described by its own section\'s diff — and plan\'s HEAD-LINT-RUN: lint criteria run against HEAD before the review menu under the third Bash carve-out, with their clauses, count and review line in place — and the map\'s anchors read in one call: dev\'s finale and plan\'s domain pick read no body, map reads whole only the section a cluster rewrites, and the anchor list is read whole-element in all three — and the run\'s spec taken from the engine: dev frames every phase with it and starts by slug, map and resume read it in one call, diary names it, and no skill computes the corpus path — and the control-states item of the etalon acceptance carried once by design\'s ETALON-ACCEPTANCE and once by plan\'s replica — and the last phase\'s notes curated on RUN COMPLETE: dev\'s TERMINAL-CURATION section with its clauses, named before MAP-HANDOFF in the terminal, granted the staging tools and notes_list, excepted in HANDOFF-DECISION and the OUTPUT-GRAMMAR rule, with its Rules bullet and the terminal head of the queue — and the map\x27s dependencies named by map section ids: the describer handed the pass\x27s cluster ids and the Step 0 anchor lines, a section\x27s id by ANCHOR-LIST and a cluster\x27s only where no section covers the file, every bullet opening with its id, the retired cluster-id rule gone, VALIDATE skipping a second wrong id and the finale counting the skip, with its Rules bullet.',
+  'Handoff-finale sync check passed: finale classes declared, handoff menus in place, staging grants curated, contract replicas aligned, no stale markers, MENU-CONTEXT replicas aligned and unweakened, SPEC-REVIEW-MENU replicas aligned with self-endorsement barred, invoked bundle scripts present, allowed-tools grants matching their contracts, the handoff phrase shared by design and plan, resume free of event-log markers, RESOLVE-INDEX replicas aligned and never retried, the map contract anchored where it is consumed, the model-invocable registry pinned to exactly the diary and prompt skills, the diary contract anchored in dev\'s terminal and the diary skill with its skill-candidate rule, and every command the skills name and hand over resolved to the bundle\'s own — real names, route templates shaped like their targets\' arguments, handoff lines byte-identical across finales, prompt\'s triggers and self-check labels, every entry named in setup\'s finale, and the spec line shapes replicated in plan and fix, each checked in its review step, with the dep-edge marks in the phase title, and plan\'s evidence rules — a tool\'s self-test cases derived from its rules one to one and compared in Step 6, a sufficiency claim backed by a run in Step 3 or marked unverified, and dev\'s harvest evidence rules — an artifact claiming only what its phase observed, one mutation per spec run named against the check it broke — with the lines read before an accept recommendation in the dev and diary curations, and the dedup judge\'s contract — its card forms quoted, the supersede chip ruled and stamped in four curations, setup\'s consent and adopt anchors, and the tools they need — and the map handoff: dev\'s complete-run finale offering `/mneme:map run <run_id>` only over touched sections, map\'s run form with the run\'s spec and its code-grounded invariants, prompt never composing it, the diff rule counting the working tree in both skills, the commit before the hand-over and the clusters waiting for it, a covered cluster re-described by its own section\'s diff — and plan\'s HEAD-LINT-RUN: lint criteria run against HEAD before the review menu under the third Bash carve-out, with their clauses, count and review line in place — and the map\'s anchors read in one call: dev\'s finale and plan\'s domain pick read no body, map reads whole only the section a cluster rewrites, and the anchor list is read whole-element in all three — and the run\'s spec taken from the engine: dev frames every phase with it and starts by slug, map and resume read it in one call, diary names it, and no skill computes the corpus path — and the control-states item of the etalon acceptance carried once by design\'s ETALON-ACCEPTANCE and once by plan\'s replica — and the last phase\'s notes curated on RUN COMPLETE: dev\'s TERMINAL-CURATION section with its clauses, named before MAP-HANDOFF in the terminal, granted the staging tools and notes_list, excepted in HANDOFF-DECISION and the OUTPUT-GRAMMAR rule, with its Rules bullet and the terminal head of the queue — and the map\x27s dependencies named by map section ids: the describer handed the pass\x27s cluster ids and the Step 0 anchor lines, a section\x27s id by ANCHOR-LIST and a cluster\x27s only where no section covers the file, every bullet opening with its id, the retired cluster-id rule gone, VALIDATE skipping a second wrong id and the finale counting the skip, with its Rules bullet — and a re-described map section keeping what it stored: the describer handed the stored anchors and terms and starting from them, a stored anchor leaving only with its file and the stored key files counted toward five, VALIDATE reading a stored anchor\x27s path and re-spawning a draft that lost a live one with the lost anchors named, a second loss skipped and never patched by hand, the finale counting the skip, with its Rules bullet.',
 );
