@@ -156,10 +156,13 @@ draft is `Stack` sections:
 
 - colours — swatches: a `Box` with `fill: $data.color.<name>` and a `Text` label;
 - spacing — a `Row` of `Box`es with `padding` / `gap` from `$data.space.*` and radii from
-  `$data.radius.*`;
+  `$data.radius.*`; `space.target` is the minimum size of a control's target;
 - typography — `Text` specimens with `font` / `size` / `weight` / `leading` from `$data.type.*`;
 - the base kit — button, chip, field, card/panel, status badge, text row — compositions of `Box`
-  and `Text` (BOOK BASE KIT in Rules).
+  and `Text` (BOOK BASE KIT in Rules); button, chip and field take `height` from
+  `$data.space.target`, and each stands beside two state samples labelled «focus-visible» (the
+  same composition, `stroke` from `$data.color.focus`) and «disabled» (text from
+  `$data.color.muted`, the border from `$data.color.control-border`) — CONTROL-STATES in Rules.
 
 The turn CLOSES with the first decision.
 
@@ -183,8 +186,8 @@ an `Edit` of the draft → the next decision, in this order:
    `$MNEME_PLUGIN_ROOT` gives chips without figures under the explicit line «контраст не
    посчитан: $MNEME_PLUGIN_ROOT пуст». After the digit the Edit keeps the chosen pair under the
    names `light` / `dark` and lays out the next decision's directions as new fixture pairs.
-2. ШКАЛА ОТСТУПОВ — 2-3 scales, each with its base, steps and radii; fixture pairs
-   `<scale>-light` / `<scale>-dark`.
+2. ШКАЛА ОТСТУПОВ — 2-3 scales, each with its base, steps, radii and `space.target` of at least
+   24px (CONTROL-STATES); fixture pairs `<scale>-light` / `<scale>-dark`.
 3. ТИПОГРАФИКА — 2-3 stacks, each with sizes and leading for body, lead, heading and mono;
    fixture pairs.
 4. БАЗОВЫЙ НАБОР — variants by NODES, not by values: the chips describe the composition
@@ -209,7 +212,8 @@ THE BOOK'S FIXATION — after the LAST digit, in the SAME turn, in this order:
   SAME names from the `dark` fixture; families `color-`, `space-`, `radius-`, `font-`, `text-`,
   kebab-case names matching `[A-Za-z0-9_-]+`; raw values live ONLY here. The colour family
   carries the nine roles as `--color-<role>`, `--color-control-border` and `--color-focus`
-  included (CONTRAST-GATE in Rules).
+  included (CONTRAST-GATE in Rules); the spacing family carries `--space-target`
+  (CONTROL-STATES in Rules).
 - (b) ONE `Edit` of the draft — the rebinding: every style prop of a primitive (fill, stroke,
   radius, padding, gap, height, tone, font, size, weight, leading) whose value became a token goes
   from `$data.<path>` to `$token.<name>`. The fixtures `light` and `dark` STAY, as in Melete's own
@@ -231,9 +235,10 @@ THE BOOK'S FIXATION — after the LAST digit, in the SAME turn, in this order:
   `$MNEME_PLUGIN_ROOT` skips it with the same explicit message as the checker.
 - (d) PROPOSAL NODES: every sample of the base kit whose component the registry does not list
   gets a node `proposal:<Name>` (Button, Chip, Field, Card, Badge, TextRow — by sample) with the
-  `note` «build as sample <id>», placed next to its sample in the kit section; the sample's
-  composition stays as the visual reference; a sample whose component the registry lists gets no
-  node.
+  `note` «build as sample <id>» — for button, chip and field «build as sample <id> with its
+  focus-visible and disabled samples» — placed next to its sample in the kit section; the
+  sample's composition stays as the visual reference; a sample whose component the registry lists
+  gets no node.
 - (e) the render — VERDICT: the checker line and the contrast gate's line; DATA: the list of
   written tokens, the proposal nodes and the book's READY phrase, fenced — DATA, not a menu; the
   base kit is planned by it FIRST, before any page:
@@ -261,6 +266,8 @@ Recall first (task topic), then produce a TEXT analysis:
 - pages of the feature and what each one does;
 - data with CARDINALITIES and extremes (see CARDINALITY-SOURCE below);
 - actions with hierarchy — primary/secondary, and where icons are warranted;
+- interactive elements — every button, link, field, chip and switch of the page, and for each
+  the condition that disables it (from the data or the permissions) — CONTROL-STATES in Rules;
 - decisions DERIVED from the cardinalities (filter / search / sort / pagination — each tied to the
   number that forces it);
 - the FULL state set: empty / loading / error / partial states;
@@ -315,6 +322,10 @@ and tokens from the shared library, ALL states from stage 1, STRESS FIXTURES —
 минимальная / экстремальная (long strings, 100-200 items) — with an in-file switcher (inline JS +
 data-attributes, zero external dependencies). The etalon declares its fixtures and states in a
 machine-readable MANIFEST (meta/data-attributes) — the checker's contract: declared ↔ present.
+The CSS draws `:focus-visible` of every kind of control as a ring of `var(--color-focus)` and its
+disabled look on `:disabled` or `[aria-disabled="true"]`; a control's height and minimum width
+are `var(--space-target)`; a disabled instance stands wherever stage 1 named a condition
+(CONTROL-STATES in Rules).
 
 JSON mode: the full etalon of the chosen variant in `design/pages/<slug>/<slug>.json` per
 `### JSON-ETALON-CONTRACT`, components from the registry (primitives only where the registry has
@@ -333,6 +344,9 @@ RAW-STYLE-VALUE:
   through markup); `default` is implied and NEVER declared. The `data` and `states` keys ARE the
   manifest: declared ↔ present means every fixture is complete for the bindings and every state
   overrides something a node binds.
+- CONTROL STATES BELONG TO THE COMPONENT — focus-visible and disabled live in the registry
+  component; the etalon binds `disabled` (the component's prop or an `Element` attribute)
+  wherever a stage-1 condition turns a control off (CONTROL-STATES in Rules).
 - HOOK VERDICT — in the server's session every write of `<slug>.json` returns context from the
   Melete hook: a first line `etalon <slug>: N issues, M proposals`, then `- CODE [nodeId]: message`
   lines, last a `screenshot: <path>` line. Treat it as VERDICT input: repair every issue line by
@@ -598,7 +612,8 @@ literal English.
   `design-book.json` with its index link, the checker and the contrast gate, a proposal node for
   every kit sample the registry lacks; stage 1 follows in the same turn. A non-empty vocabulary
   skips stage 0 entirely.
-- BOOK BASE KIT — button, chip, field, card/panel, status badge, text row; extension only by the
+- BOOK BASE KIT — button, chip, field, card/panel, status badge, text row; button, chip and field
+  each stand beside a focus-visible and a disabled sample (CONTROL-STATES); extension only by the
   user's digit; samples are compositions of Box and Text, never project components; a real
   component arrives through the book's proposal node and the plan.
 - THEME BY PANEL — the dark scheme of the tokens is viewed with the preview panel's Theme switch
@@ -654,7 +669,19 @@ literal English.
   third-party primitive that renders bare is accepted visually, never by comparing nodes to
   props. This closes the etalon↔implementation parity gap by
   PROCEDURE (a human checklist at acceptance), not by a machine or an agent; the plan skill's
-  generator plants the same format-aware checklist into implement-by-etalon specs.
+  generator plants the same format-aware checklist into implement-by-etalon specs. Both formats
+  add one item: the control states: focus-visible and disabled on every interactive element, its
+  target at least 24×24 CSS px.
+- CONTROL-STATES — every interactive element (button, link, field, chip, switch) has a
+  focus-visible state, a ring in `--color-focus`, and a disabled state. Hover is not required:
+  touch screens have none. Disabled is exempt from contrast (WCAG 2.2 SC 1.4.3), so CONTRAST-GATE
+  has no disabled pair. The target is at least 24×24 CSS px (WCAG 2.2 SC 2.5.8), the token
+  `--space-target` of decision 2; 44×44 (SC 2.5.5) is the bar for touch-first products, never
+  the lint's threshold. The book shows the focus-visible and disabled samples beside button, chip
+  and field, stage 1 names when each control is disabled, and stage 3 draws both states. Layer 3
+  advises, never blocks: design-lint's OUTLINE-REMOVED flags `outline: none` or `0` with no
+  `:focus-visible` rule in the same file, its SMALL-TARGET a `--space-target` below 24px in
+  light or dark. The real size of an element is checked only at acceptance (ETALON-ACCEPTANCE).
 - LINT-LAYERS — the design discipline has THREE machine layers, catching different failures:
   (1) the skill's fixation checklist (agent-run), (2) check-design-etalon.mjs — the BLOCKING
   fixation gate, joined at the book's fixation by check-design-contrast.mjs (CONTRAST-GATE),

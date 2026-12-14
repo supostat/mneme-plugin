@@ -180,6 +180,13 @@
 //       `.mneme.json`, `MNEME_CORPUS_NAME`); (y6) diary's Step 1 shows the spec line
 //       `spec <slug>|none|not recorded`, and «Зачем» names the run's spec by its spec line. The
 //       grants are (j)'s, the RUN-SPEC anchors (v3)'s, the COMMIT-FIRST base (v5)'s.
+//   (z) CONTROL-STATES-REPLICA — the acceptance item for the control states is ONE literal, «the
+//       control states: focus-visible and disabled on every interactive element, its target at
+//       least 24×24 CSS px», carried exactly once by design's `- ETALON-ACCEPTANCE —` bullet (the
+//       owner) and exactly once by plan's `**ETALON-ACCEPTANCE-RULE` paragraph (the replica),
+//       whitespace-normalized. Both are read inside their own item, so the literal moved out of
+//       the owner — into the CONTROL-STATES bullet right under it — turns the check red, where a
+//       search over the whole file would stay green.
 //
 // Dev tooling: lives at the repo ROOT, never inside plugin/ (same rule as the other check-*).
 //
@@ -1289,6 +1296,30 @@ if (!normalize(listItemOpenedBy(diaryText, /^- \*\*Зачем:\*\*/m) ?? '').inc
   failures.push(`diary: «Зачем» does not name the run's spec by its «${SPEC_LINE_NAME}»`);
 }
 
+// (z) the control-states item of the etalon acceptance, in the owner and in its replica
+const CONTROL_STATES_ITEM = 'the control states: focus-visible and disabled on every interactive element, its target at least 24×24 CSS px';
+const occurrencesOf = (literal, text) => normalize(text ?? '').split(literal).length - 1;
+const controlStatesCarriers = [
+  {
+    name: 'design',
+    item: 'the `- ETALON-ACCEPTANCE —` bullet',
+    text: listItemOpenedBy(skillText('design'), /^- ETALON-ACCEPTANCE —/m),
+    repair: 'put the item back into that bullet, where the acceptance checklist is defined',
+  },
+  {
+    name: 'plan',
+    item: 'the `**ETALON-ACCEPTANCE-RULE` paragraph',
+    text: paragraphOpenedBy(planText, /^\*\*ETALON-ACCEPTANCE-RULE\b/m),
+    repair: 'copy the item from design\'s ETALON-ACCEPTANCE word for word, or generated specs accept a page without its control states',
+  },
+];
+for (const { name, item, text, repair } of controlStatesCarriers) {
+  const count = occurrencesOf(CONTROL_STATES_ITEM, text);
+  if (count !== 1) {
+    failures.push(`${name}: ${item} carries «${CONTROL_STATES_ITEM}» ${count} times, expected exactly once — ${repair}`);
+  }
+}
+
 if (failures.length > 0) {
   console.error('Handoff-finale sync check FAILED:');
   for (const failure of failures) console.error(`  - ${failure}`);
@@ -1296,5 +1327,5 @@ if (failures.length > 0) {
 }
 
 console.log(
-  'Handoff-finale sync check passed: finale classes declared, handoff menus in place, staging grants curated, contract replicas aligned, no stale markers, MENU-CONTEXT replicas aligned and unweakened, SPEC-REVIEW-MENU replicas aligned with self-endorsement barred, invoked bundle scripts present, allowed-tools grants matching their contracts, the handoff phrase shared by design and plan, resume free of event-log markers, RESOLVE-INDEX replicas aligned and never retried, the map contract anchored where it is consumed, the model-invocable registry pinned to exactly the diary and prompt skills, the diary contract anchored in dev\'s terminal and the diary skill with its skill-candidate rule, and every command the skills name and hand over resolved to the bundle\'s own — real names, route templates shaped like their targets\' arguments, handoff lines byte-identical across finales, prompt\'s triggers and self-check labels, every entry named in setup\'s finale, and the spec line shapes replicated in plan and fix, each checked in its review step, with the dep-edge marks in the phase title, and plan\'s evidence rules — a tool\'s self-test cases derived from its rules one to one and compared in Step 6, a sufficiency claim backed by a run in Step 3 or marked unverified, and dev\'s harvest evidence rules — an artifact claiming only what its phase observed, one mutation per spec run named against the check it broke — with the lines read before an accept recommendation in the dev and diary curations, and the dedup judge\'s contract — its card forms quoted, the supersede chip ruled and stamped in four curations, setup\'s consent and adopt anchors, and the tools they need — and the map handoff: dev\'s complete-run finale offering `/mneme:map run <run_id>` only over touched sections, map\'s run form with the run\'s spec and its code-grounded invariants, prompt never composing it, the diff rule counting the working tree in both skills, the commit before the hand-over and the clusters waiting for it, a covered cluster re-described by its own section\'s diff — and plan\'s HEAD-LINT-RUN: lint criteria run against HEAD before the review menu under the third Bash carve-out, with their clauses, count and review line in place — and the map\'s anchors read in one call: dev\'s finale and plan\'s domain pick read no body, map reads whole only the section a cluster rewrites, and the anchor list is read whole-element in all three — and the run\'s spec taken from the engine: dev frames every phase with it and starts by slug, map and resume read it in one call, diary names it, and no skill computes the corpus path.',
+  'Handoff-finale sync check passed: finale classes declared, handoff menus in place, staging grants curated, contract replicas aligned, no stale markers, MENU-CONTEXT replicas aligned and unweakened, SPEC-REVIEW-MENU replicas aligned with self-endorsement barred, invoked bundle scripts present, allowed-tools grants matching their contracts, the handoff phrase shared by design and plan, resume free of event-log markers, RESOLVE-INDEX replicas aligned and never retried, the map contract anchored where it is consumed, the model-invocable registry pinned to exactly the diary and prompt skills, the diary contract anchored in dev\'s terminal and the diary skill with its skill-candidate rule, and every command the skills name and hand over resolved to the bundle\'s own — real names, route templates shaped like their targets\' arguments, handoff lines byte-identical across finales, prompt\'s triggers and self-check labels, every entry named in setup\'s finale, and the spec line shapes replicated in plan and fix, each checked in its review step, with the dep-edge marks in the phase title, and plan\'s evidence rules — a tool\'s self-test cases derived from its rules one to one and compared in Step 6, a sufficiency claim backed by a run in Step 3 or marked unverified, and dev\'s harvest evidence rules — an artifact claiming only what its phase observed, one mutation per spec run named against the check it broke — with the lines read before an accept recommendation in the dev and diary curations, and the dedup judge\'s contract — its card forms quoted, the supersede chip ruled and stamped in four curations, setup\'s consent and adopt anchors, and the tools they need — and the map handoff: dev\'s complete-run finale offering `/mneme:map run <run_id>` only over touched sections, map\'s run form with the run\'s spec and its code-grounded invariants, prompt never composing it, the diff rule counting the working tree in both skills, the commit before the hand-over and the clusters waiting for it, a covered cluster re-described by its own section\'s diff — and plan\'s HEAD-LINT-RUN: lint criteria run against HEAD before the review menu under the third Bash carve-out, with their clauses, count and review line in place — and the map\'s anchors read in one call: dev\'s finale and plan\'s domain pick read no body, map reads whole only the section a cluster rewrites, and the anchor list is read whole-element in all three — and the run\'s spec taken from the engine: dev frames every phase with it and starts by slug, map and resume read it in one call, diary names it, and no skill computes the corpus path — and the control-states item of the etalon acceptance carried once by design\'s ETALON-ACCEPTANCE and once by plan\'s replica.',
 );
