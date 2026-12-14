@@ -100,11 +100,11 @@ EOF
 
 wait_for_file() {
   ticks=0
-  while [ ! -e "$1" ] && [ "$ticks" -lt 50 ]; do
+  while [ ! -s "$1" ] && [ "$ticks" -lt 50 ]; do
     sleep 0.1
     ticks=$((ticks + 1))
   done
-  [ -e "$1" ]
+  [ -s "$1" ]
 }
 
 write_mock_sha() {

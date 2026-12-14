@@ -2,8 +2,9 @@ const launcher = 'plugin/bin/launch.sh';
 const trapLine = 'trap abandon_download INT TERM HUP';
 const killCurl = '  kill "$curl_pid" 2>/dev/null || true\n';
 const reapCurl = '  wait "$curl_pid" 2>/dev/null || true\n';
+const guardFile = 'scripts/check-launcher.sh';
 
-export const guard = ['sh', 'scripts/check-launcher.sh'];
+export const guard = ['sh', guardFile];
 
 export const mutations = [
   {
@@ -82,5 +83,19 @@ export const mutations = [
     find: 'download interrupted by a signal',
     replace: 'download stopped by a signal',
     expect: 'interrupt-TERM: stderr does not name the interrupted download',
+  },
+  {
+    label: 'the slow curl creates its pid file without the pid',
+    file: guardFile,
+    find: 'printf \'%s\' "$$" >"$(dirname "$0")/curl.pid"',
+    replace: ': >"$(dirname "$0")/curl.pid"',
+    expect: 'interrupt-TERM: the download never started',
+  },
+  {
+    label: "the launcher's exit status is recorded empty",
+    file: guardFile,
+    find: 'printf \'%s\' "$?" >"$dir/exit_status"',
+    replace: ': >"$dir/exit_status"',
+    expect: 'interrupt-TERM: the launcher did not exit after the signal',
   },
 ];
