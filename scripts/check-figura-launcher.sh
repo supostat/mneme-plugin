@@ -1,9 +1,10 @@
 #!/bin/sh
 #
 # Gate for figura/bin/launch.sh: behavioural scenarios against fixtures in a temporary directory
-# with mocked curl, sha tools and uname on a whitelisted PATH, the asset URL the launcher requests
-# for every target against scripts/release-assets.mjs, and git tracking of the launcher, the pin
-# and the dev binary.
+# with mocked curl, sha tools and uname on a whitelisted PATH, the sweep of unpack directories left
+# by dead launchers (never blocking a start), a download interrupted by TERM or HUP (INT cannot be
+# sent: an asynchronous list ignores SIGINT), the asset URL the launcher requests for every target
+# against scripts/release-assets.mjs, and git tracking of the launcher, the pin and the dev binary.
 
 set -u
 
@@ -77,6 +78,33 @@ printf '%s\n' "$url" >>"$mock_dir/curl.log"
 cp "$mock_dir/served.tar.gz" "$out"
 EOF
   chmod +x "$1/curl"
+}
+
+write_slow_curl() {
+  cat >"$1/curl" <<'EOF'
+#!/bin/sh
+out=''
+while [ $# -gt 0 ]; do
+  if [ "$1" = '-o' ]; then
+    out="$2"
+    shift
+  fi
+  shift
+done
+printf 'partial' >"$out"
+printf '%s' "$$" >"$(dirname "$0")/curl.pid"
+exec sleep 30
+EOF
+  chmod +x "$1/curl"
+}
+
+wait_for_file() {
+  ticks=0
+  while [ ! -e "$1" ] && [ "$ticks" -lt 50 ]; do
+    sleep 0.1
+    ticks=$((ticks + 1))
+  done
+  [ -e "$1" ]
 }
 
 write_mock_sha() {
@@ -181,6 +209,77 @@ if run_launcher "$dir" "$dir/mockbin:$base_tools" >/dev/null 2>"$dir/stderr"; th
 fi
 grep -q 'figura-launch: error: tar not found' "$dir/stderr" || say_fail 'no-tar: stderr does not name the missing tar'
 [ ! -f "$dir/mockbin/curl.log" ] || say_fail 'no-tar: the archive was downloaded before tar was found missing'
+
+dir=$(scenario_dir orphan-sweep)
+write_pin "$dir/figura/bin" 'cafe1234'
+write_mock_curl "$dir/mockbin"
+cache="$dir/home/.figura/bin/9.9.9"
+mkdir -p "$cache"
+write_fake_d2 "$cache/d2" 'CACHE-OK'
+sh -c 'exit 0' &
+dead_pid=$!
+wait "$dead_pid"
+mkdir -p "$cache/.unpack.$dead_pid" "$cache/.unpack.$$" "$cache/.unpack.partial" "$cache/.unpack.x.$dead_pid"
+: >"$cache/.unpack.$dead_pid/d2.tar.gz"
+out=$(run_launcher "$dir" "$dir/mockbin:$base_tools" input.d2 2>&1) || say_fail "orphan-sweep: non-zero exit: $out"
+[ "$out" = 'CACHE-OK input.d2' ] || say_fail "orphan-sweep: expected 'CACHE-OK input.d2', got: $out"
+[ ! -f "$dir/mockbin/curl.log" ] || say_fail 'orphan-sweep: curl was called on a warm cache'
+[ ! -e "$cache/.unpack.$dead_pid" ] || say_fail 'orphan-sweep: the unpack directory of a dead launcher was left'
+[ -e "$cache/.unpack.$$" ] || say_fail 'orphan-sweep: the unpack directory of a live launcher was removed'
+[ -e "$cache/.unpack.partial" ] || say_fail 'orphan-sweep: an unpack directory without a pid suffix was removed'
+[ -e "$cache/.unpack.x.$dead_pid" ] || say_fail 'orphan-sweep: a directory outside the .unpack.<pid> form was removed'
+
+dir=$(scenario_dir orphan-sweep-readonly)
+write_pin "$dir/figura/bin" 'cafe1234'
+cache="$dir/home/.figura/bin/9.9.9"
+mkdir -p "$cache/.unpack.$dead_pid"
+: >"$cache/.unpack.$dead_pid/d2.tar.gz"
+write_fake_d2 "$cache/d2" 'CACHE-OK'
+chmod a-w "$cache"
+out=$(run_launcher "$dir" "$dir/mockbin:$base_tools" input.d2 2>&1) || say_fail 'orphan-sweep-readonly: an unpack directory that cannot be removed blocked the start'
+[ "$out" = 'CACHE-OK input.d2' ] || say_fail "orphan-sweep-readonly: expected 'CACHE-OK input.d2', got: $out"
+chmod u+w "$cache"
+
+for signal in TERM HUP; do
+  scenario="interrupt-$signal"
+  dir=$(scenario_dir "$scenario")
+  write_pin "$dir/figura/bin" 'feedbeef'
+  write_slow_curl "$dir/mockbin"
+  write_mock_sha "$dir/mockbin" 'feedbeef'
+  cache="$dir/home/.figura/bin/9.9.9"
+  (
+    HOME="$dir/home" PATH="$dir/mockbin:$PATH" "$dir/figura/bin/launch.sh" >/dev/null 2>"$dir/stderr" &
+    printf '%s' "$!" >"$dir/launcher.pid"
+    wait "$!"
+    printf '%s' "$?" >"$dir/exit_status"
+  ) &
+  wrapper_pid=$!
+  if ! wait_for_file "$dir/mockbin/curl.pid"; then
+    say_fail "$scenario: the download never started"
+    kill -KILL "$(cat "$dir/launcher.pid" 2>/dev/null)" 2>/dev/null || true
+    wait "$wrapper_pid" 2>/dev/null || true
+    kill -KILL "$(cat "$dir/mockbin/curl.pid" 2>/dev/null)" 2>/dev/null || true
+    continue
+  fi
+  curl_pid=$(cat "$dir/mockbin/curl.pid")
+  unpack_dir=$(find "$cache" -maxdepth 1 -name '.unpack.*' | head -n 1)
+  launcher_pid=${unpack_dir##*.}
+  kill "-$signal" "$launcher_pid"
+  if ! wait_for_file "$dir/exit_status"; then
+    say_fail "$scenario: the launcher did not exit after the signal"
+    kill -KILL "$launcher_pid" "$curl_pid" 2>/dev/null || true
+  fi
+  wait "$wrapper_pid" 2>/dev/null || true
+  [ "$(cat "$dir/exit_status" 2>/dev/null)" != '0' ] || say_fail "$scenario: the launcher exited 0 on an interrupted download"
+  leftovers=$(find "$cache" -name '.unpack.*' 2>/dev/null)
+  [ -z "$leftovers" ] || say_fail "$scenario: the unpack directory was left"
+  if kill -0 "$curl_pid" 2>/dev/null; then
+    say_fail "$scenario: curl outlived the launcher"
+  fi
+  grep -q 'download interrupted' "$dir/stderr" || say_fail "$scenario: stderr does not name the interrupted download"
+  [ ! -e "$cache/d2" ] || say_fail "$scenario: d2 was installed after the interrupt"
+  kill -KILL "$curl_pid" 2>/dev/null || true
+done
 
 check_requested_url() {
   dir=$(scenario_dir "url-$3")

@@ -63,14 +63,37 @@ checksum=$(pin_value "$target")
 cache_dir="$HOME/.figura/bin/$engine_version"
 cache_bin="$cache_dir/d2"
 
+remove_orphan_unpacks() {
+  for orphan in "$cache_dir/.unpack".*; do
+    orphan_pid=${orphan#"$cache_dir/.unpack."}
+    case "$orphan_pid" in
+      '' | *[!0-9]*) continue ;;
+    esac
+    kill -0 "$orphan_pid" 2>/dev/null || rm -rf "$orphan" 2>/dev/null || true
+  done
+}
+
+abandon_download() {
+  kill "$curl_pid" 2>/dev/null || true
+  wait "$curl_pid" 2>/dev/null || true
+  rm -rf "$unpack_dir"
+  fail "download interrupted by a signal; the partial download was removed: $url"
+}
+
+remove_orphan_unpacks
+
 if [ ! -x "$cache_bin" ]; then
   command -v curl >/dev/null 2>&1 || fail "curl not found — cannot download d2"
   command -v tar >/dev/null 2>&1 || fail "tar not found — cannot unpack the d2 archive"
   unpack_dir="$cache_dir/.unpack.$$"
-  mkdir -p "$unpack_dir"
   archive="$unpack_dir/d2.tar.gz"
   url="$base_url/d2-v$engine_version-$archive_os-$archive_arch.tar.gz"
-  if ! curl -fsSL --retry 2 -o "$archive" "$url"; then
+  curl_pid=''
+  trap abandon_download INT TERM HUP
+  mkdir -p "$unpack_dir"
+  curl -fsSL --retry 2 -o "$archive" "$url" &
+  curl_pid=$!
+  if ! wait "$curl_pid"; then
     rm -rf "$unpack_dir"
     fail "download failed (no network or missing release asset): $url"
   fi
@@ -90,6 +113,7 @@ if [ ! -x "$cache_bin" ]; then
   chmod +x "$unpacked_bin"
   mv -f "$unpacked_bin" "$cache_bin"
   rm -rf "$unpack_dir"
+  trap - INT TERM HUP
 fi
 
 if [ "$warm" -eq 1 ]; then
