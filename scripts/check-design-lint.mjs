@@ -253,6 +253,131 @@ withProject({ appCss: '.hero { color: #ff00aa; }\n' }, (root) => {
   }
 });
 
+// --- session store: Stop only after an edit, current shown set per file, limit, footer ---
+const DIRTY_APP_CSS = '.hero { color: #ff00aa; }\n';
+const PALETTE_APP_CSS = '.hero { color: #d9a441; }\n';
+const FOOTER_MARK = 'lint-intentional.json; say in your reply what you did';
+const SEVEN_FOREIGN_COLORS = ['#ff0000', '#00ff00', '#0000ff', '#ff00ff', '#00ffff', '#ffff00', '#808080'];
+
+const foreignColorLineCount = (advice) => advice.split('\n').filter((line) => line.startsWith('FOREIGN-COLOR ')).length;
+
+function adviceOf(name, result) {
+  if (result.status !== 0) {
+    failures.push(`${name}: hook mode must always exit 0, got ${result.status}: ${result.stderr.trim().slice(0, 160)}`);
+    return '';
+  }
+  if (result.stdout.trim() === '') return '';
+  try {
+    return JSON.parse(result.stdout).hookSpecificOutput.additionalContext;
+  } catch {
+    failures.push(`${name}: expected hookSpecificOutput JSON, got: ${result.stdout.trim().slice(0, 160)}`);
+    return '';
+  }
+}
+
+function withSession(name, overrides, body) {
+  withProject(overrides, (root) => {
+    const sessionId = `check-${name}-${process.pid}`;
+    const storeFile = join(tmpdir(), `mneme-design-lint-${sessionId}.json`);
+    rmSync(storeFile, { force: true });
+    const hook = (event) => adviceOf(name, runLint(['--hook'], { input: JSON.stringify({ session_id: sessionId, cwd: root, ...event }) }));
+    try {
+      body({
+        root,
+        storeFile,
+        edit: (...segments) => hook({ hook_event_name: 'PostToolUse', tool_input: { file_path: join(root, 'design', ...segments) } }),
+        stop: () => hook({ hook_event_name: 'Stop' }),
+      });
+    } finally {
+      rmSync(storeFile, { force: true });
+    }
+  });
+}
+
+withSession('r1-stop-after-edit', { appCss: DIRTY_APP_CSS }, ({ stop }) => {
+  const advice = stop();
+  if (advice !== '') failures.push(`r1-stop-after-edit: a session that edited nothing in design/ must get no Stop advice (got: ${advice.slice(0, 160)})`);
+});
+
+withSession('r2-edit-marks', { appCss: DIRTY_APP_CSS }, ({ edit, stop }) => {
+  const editAdvice = edit('pages', 'page', 'page.html');
+  if (editAdvice !== '') failures.push(`r2-edit-marks: the clean page edit must advise nothing (got: ${editAdvice.slice(0, 160)})`);
+  if (!stop().includes('FOREIGN-COLOR')) {
+    failures.push('r2-edit-marks: an edit inside design/ with no findings must still open the Stop sweep, which reports the dirty app.css');
+  }
+});
+
+withSession('r3-cross-file', { appCss: PALETTE_APP_CSS }, ({ root, edit, stop }) => {
+  writeFileSync(join(root, 'design', 'system', 'tokens.css'), TOKENS.replace('  --amber: #d9a441;\n', ''));
+  const editAdvice = edit('system', 'tokens.css');
+  if (editAdvice !== '') failures.push(`r3-cross-file: the tokens.css edit itself must advise nothing (got: ${editAdvice.slice(0, 160)})`);
+  const advice = stop();
+  if (!advice.includes('FOREIGN-COLOR') || !advice.includes('app.css')) {
+    failures.push(`r3-cross-file: dropping --amber from tokens.css must surface the drift of the untouched app.css on Stop (got: ${advice.slice(0, 160)})`);
+  }
+});
+
+withSession('r4-r5-r10-pending', { appCss: DIRTY_APP_CSS }, ({ edit }) => {
+  const first = edit('system', 'app.css');
+  if (!first.includes('FOREIGN-COLOR') || !first.includes('#ff00aa')) {
+    failures.push(`r4-new-in-full: a new finding must be shown in full (got: ${first.slice(0, 160)})`);
+  }
+  if (!first.includes(FOOTER_MARK)) failures.push('r10-footer: an answer with a new finding must carry the footer');
+  const second = edit('system', 'app.css');
+  if (second.includes('FOREIGN-COLOR')) failures.push(`r5-pending-line: a repeated edit must not repeat the shown finding (got: ${second.slice(0, 160)})`);
+  if (!second.includes('1 earlier finding(s) in') || !second.includes('still stand')) {
+    failures.push(`r5-pending-line: a repeated edit must sum the standing finding up in one line (got: ${second.slice(0, 160)})`);
+  }
+  if (second.includes(FOOTER_MARK)) failures.push('r10-footer: an answer with only the pending line must carry no footer');
+});
+
+withSession('r6-stop-quiet-pending', { appCss: DIRTY_APP_CSS }, ({ edit, stop }) => {
+  edit('system', 'app.css');
+  const advice = stop();
+  if (advice !== '') failures.push(`r6-stop-quiet-pending: Stop must neither repeat nor recall a finding the edit already showed (got: ${advice.slice(0, 160)})`);
+});
+
+withSession('r7-replace', { appCss: DIRTY_APP_CSS }, ({ root, edit }) => {
+  const appCss = join(root, 'design', 'system', 'app.css');
+  edit('system', 'app.css');
+  writeFileSync(appCss, PALETTE_APP_CSS);
+  const cleaned = edit('system', 'app.css');
+  if (cleaned !== '') failures.push(`r7-replace: the fixed file must advise nothing (got: ${cleaned.slice(0, 160)})`);
+  writeFileSync(appCss, DIRTY_APP_CSS);
+  if (!edit('system', 'app.css').includes('FOREIGN-COLOR')) {
+    failures.push('r7-replace: a fixed and re-introduced finding must be shown again as new');
+  }
+});
+
+withSession('r8-prose-on-stop', { etalon: GOOD_ETALON.replace('One dash — fine.', dashedBody(14, 4300)) }, ({ root, edit, stop }) => {
+  const editAdvice = edit('pages', 'page', 'page.html');
+  if (editAdvice.includes('EM-DASH-OVERUSE')) failures.push('r8-prose-on-stop: EM-DASH-OVERUSE must not ride a per-edit answer');
+  if (!stop().includes('EM-DASH-OVERUSE')) failures.push('r8-prose-on-stop: the Stop sweep after an edit must report EM-DASH-OVERUSE');
+  expectFinding('r8-prose-file-mode', runLint([join(root, 'design', 'pages', 'page', 'page.html')]), 'EM-DASH-OVERUSE');
+});
+
+withSession('r9-limit', { appCss: SEVEN_FOREIGN_COLORS.map((color, index) => `.c${index} { color: ${color}; }`).join('\n') + '\n' }, ({ edit }) => {
+  const first = edit('system', 'app.css');
+  if (foreignColorLineCount(first) !== 5 || !first.includes('2 more new finding(s) not shown') || !first.includes('design-lint.mjs --all')) {
+    failures.push(`r9-limit: the first answer must show 5 findings and name the 2 hidden ones with the --all command (got ${foreignColorLineCount(first)} lines: ${first.slice(0, 200)})`);
+  }
+  const second = edit('system', 'app.css');
+  if (foreignColorLineCount(second) !== 2 || !second.includes('5 earlier finding(s) in')) {
+    failures.push(`r9-limit: the next answer must surface the 2 hidden findings and sum up the 5 shown ones (got ${foreignColorLineCount(second)} lines: ${second.slice(0, 200)})`);
+  }
+});
+
+for (const [label, legacyStoreText] of [['array', '["x"]'], ['broken-json', '{not json']]) {
+  withSession(`r11-legacy-${label}`, { appCss: DIRTY_APP_CSS }, ({ storeFile, edit, stop }) => {
+    writeFileSync(storeFile, legacyStoreText);
+    if (!edit('system', 'app.css').includes('FOREIGN-COLOR')) {
+      failures.push(`r11-legacy-${label}: a store of the old or broken shape must read as empty, so the finding is shown`);
+    }
+    const advice = stop();
+    if (advice !== '') failures.push(`r11-legacy-${label}: the rewritten store must keep Stop quiet about the shown finding (got: ${advice.slice(0, 160)})`);
+  });
+}
+
 // --- node guard: the REAL hooks.json command under sh, with and without node on PATH ---
 {
   const hooksJson = JSON.parse(readFileSync(resolve(scriptsDir, '..', 'plugin', 'hooks', 'hooks.json'), 'utf8'));

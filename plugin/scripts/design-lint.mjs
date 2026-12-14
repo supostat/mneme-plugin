@@ -10,9 +10,10 @@
 //   node design-lint.mjs --all      — lint every design/ file under cwd; also reports
 //                                     STALE-INTENTIONAL entries (advisory, never affects exit)
 //   node design-lint.mjs --hook     — Claude Code hook mode: reads the event JSON from stdin
-//                                     (PostToolUse → lint tool_input.file_path; Stop → sweep
-//                                     design/ under cwd); ALWAYS exits 0; findings go to stdout
-//                                     as {"hookSpecificOutput":{"hookEventName","additionalContext"}}
+//                                     (PostToolUse → lint tool_input.file_path without the prose
+//                                     rule; Stop → sweep design/ under cwd once the session has
+//                                     edited design/); ALWAYS exits 0; advice goes to stdout as
+//                                     {"hookSpecificOutput":{"hookEventName","additionalContext"}}
 //
 // Boundaries: only files inside design/ are ever checked — anything else is a silent exit 0,
 // and a project without design/ is an instant no-op (the hook is installed for every mneme
@@ -30,10 +31,13 @@
 // curated ONLY on the user's explicit word (the design skill's rule).
 //
 // Pinned stdin contract of --hook mode: hook_event_name ("PostToolUse" | "Stop"),
-// tool_input.file_path (PostToolUse), cwd, and session_id — the key of the advice dedup store
-// <os.tmpdir()>/mneme-design-lint-<session_id>.json (PostToolUse records shown finding keys,
-// Stop subtracts them so the deep pass never repeats what per-edit passes already said).
-// A missing or unusable session_id simply disables dedup — advice repeats, nothing breaks.
+// tool_input.file_path (PostToolUse), cwd, and session_id — the key of the session store
+// <os.tmpdir()>/mneme-design-lint-<session_id>.json: {edited, shown: {<file>: [finding keys]}}.
+// PostToolUse marks the session as having edited design/ and replaces the file's shown set; Stop
+// stays silent until then, and afterwards replaces the shown set of every swept file. A finding
+// already in its file's set is not repeated: PostToolUse sums such findings up in one line, Stop
+// keeps quiet about them. At most 5 new findings per answer; the rest surface on the next pass.
+// A missing or unusable session_id disables the store — Stop sweeps every time, advice repeats.
 //
 // The raw-value heuristics come from design-rules.mjs — the SAME module the fixation checker
 // uses, so the two layers cannot disagree by construction.
@@ -41,6 +45,7 @@
 import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, join, relative, resolve, sep } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { collectStyleContexts, scanRawValues, parseTokens, parseFontFaces, GENERIC_FAMILIES, findDuplicateTokens, parseColor, colorsMatch } from './design-rules.mjs';
 
 // Em-dash saturation (the impeccable calibration): humans use em dashes legitimately, so the
@@ -107,13 +112,26 @@ function familyCandidates(declaration) {
     .filter((part) => part.length > 0 && !part.startsWith('var('));
 }
 
-// A finding is {key, text}: `text` is the rendered advice line, `key` is the dedup identity —
+// A finding is {key, file, text}: `text` is the rendered advice line, `key` is the dedup identity —
 // name + file + normalized essence, NEVER the line number (lines jitter across edits).
 function makeFinding(name, filePath, essence, text) {
-  return { key: `${name}|${filePath}|${essence}`, text };
+  return { key: `${name}|${filePath}|${essence}`, file: filePath, text };
 }
 
-function lintHtml(filePath, content, truth, findings) {
+function lintEmDashes(filePath, content, findings) {
+  const visible = content
+    .replace(/<!--[\s\S]*?-->/g, '')
+    .replace(/<style[\s\S]*?<\/style>/g, '')
+    .replace(/<script[\s\S]*?<\/script>/g, '')
+    .replace(/<[^>]*>/g, '');
+  const emDashes = (visible.match(/—/g) || []).length;
+  if (emDashes >= EM_DASH_MIN_COUNT && visible.length / emDashes <= EM_DASH_MAX_CHARS_PER_DASH) {
+    findings.push(makeFinding('EM-DASH-OVERUSE', filePath, 'saturation',
+      `EM-DASH-OVERUSE ${filePath}:1 — ${emDashes} em dashes in ~${visible.length} visible characters (≈1 per ${Math.round(visible.length / emDashes)}; saturation threshold: ${EM_DASH_MIN_COUNT}+ at 1 per ${EM_DASH_MAX_CHARS_PER_DASH} or tighter) — advisory: this cadence reads as AI slop; vary the punctuation`));
+  }
+}
+
+function lintHtml(filePath, content, truth, findings, { withProse }) {
   for (const finding of scanRawValues(collectStyleContexts(content))) {
     if (isIntentional(truth, filePath, finding.declaration)) continue;
     const explanation = finding.name === 'RAW-HEX'
@@ -133,16 +151,7 @@ function lintHtml(filePath, content, truth, findings) {
       }
     }
   }
-  const visible = content
-    .replace(/<!--[\s\S]*?-->/g, '')
-    .replace(/<style[\s\S]*?<\/style>/g, '')
-    .replace(/<script[\s\S]*?<\/script>/g, '')
-    .replace(/<[^>]*>/g, '');
-  const emDashes = (visible.match(/—/g) || []).length;
-  if (emDashes >= EM_DASH_MIN_COUNT && visible.length / emDashes <= EM_DASH_MAX_CHARS_PER_DASH) {
-    findings.push(makeFinding('EM-DASH-OVERUSE', filePath, 'saturation',
-      `EM-DASH-OVERUSE ${filePath}:1 — ${emDashes} em dashes in ~${visible.length} visible characters (≈1 per ${Math.round(visible.length / emDashes)}; saturation threshold: ${EM_DASH_MIN_COUNT}+ at 1 per ${EM_DASH_MAX_CHARS_PER_DASH} or tighter) — advisory: this cadence reads as AI slop; vary the punctuation`));
-  }
+  if (withProse) lintEmDashes(filePath, content, findings);
 }
 
 function lintAppCss(filePath, content, truth, findings) {
@@ -179,7 +188,7 @@ function lintAppCss(filePath, content, truth, findings) {
   }
 }
 
-function lintFile(filePath, truth, findings) {
+function lintFile(filePath, truth, findings, { withProse }) {
   if (isSkipped(filePath) || !existsSync(filePath)) return;
   const content = readFileSync(filePath, 'utf8');
   const name = basename(filePath);
@@ -195,7 +204,7 @@ function lintFile(filePath, truth, findings) {
     return;
   }
   if (name.endsWith('.html')) {
-    lintHtml(filePath, content, truth, findings);
+    lintHtml(filePath, content, truth, findings, { withProse });
   }
 }
 
@@ -220,7 +229,7 @@ function lintAll(designRoot) {
   const truth = loadTruth(designRoot);
   const findings = [];
   const files = walkDesign(designRoot);
-  for (const file of files) lintFile(file, truth, findings);
+  for (const file of files) lintFile(file, truth, findings, { withProse: true });
   // Stale exceptions: an intentional value no longer present anywhere is advisory noise to
   // prune. The exceptions file itself is excluded — every value trivially matches its own entry.
   const stale = [];
@@ -229,36 +238,94 @@ function lintAll(designRoot) {
       && !isSkipped(file) && existsSync(file) && readFileSync(file, 'utf8').includes(entry.value));
     if (!found) stale.push(`STALE-INTENTIONAL — lint-intentional.json entry "${entry.value}" matches nothing anymore; prune it (advisory, does not fail the run)`);
   }
-  return { findings, stale };
+  return { findings, stale, files };
 }
 
 function relativize(lines) {
   return lines.map((line) => line.replaceAll(process.cwd() + sep, ''));
 }
 
-// ---------- the session dedup store (advice shown once per session) ----------
+// ---------- the session store: whether design/ was edited, which findings were shown ----------
 
-function seenStorePath(sessionId) {
+const MAX_NEW_FINDINGS_PER_ANSWER = 5;
+const LINT_SCRIPT_PATH = fileURLToPath(import.meta.url);
+const ADVICE_HEADER = 'design-lint (advisory, layer 3 of the design discipline):';
+const ADVICE_FOOTER = 'Fix the drift, or if it is intentional ask the user whether to record it in design/system/lint-intentional.json; say in your reply what you did.';
+
+function sessionStorePath(sessionId) {
   // The id comes from untrusted stdin: only a plain token may become a file name.
   if (typeof sessionId !== 'string' || !/^[A-Za-z0-9_-]{1,128}$/.test(sessionId)) return null;
   return join(tmpdir(), `mneme-design-lint-${sessionId}.json`);
 }
 
-function readSeen(storePath) {
-  try {
-    const parsed = JSON.parse(readFileSync(storePath, 'utf8'));
-    return new Set(Array.isArray(parsed) ? parsed.filter((key) => typeof key === 'string') : []);
-  } catch {
-    return new Set();
-  }
+const isPlainObject = (value) => typeof value === 'object' && value !== null && !Array.isArray(value);
+
+function emptyStore() {
+  return { edited: false, shown: {} };
 }
 
-function writeSeen(storePath, keys) {
+function readStore(storePath) {
+  let parsed;
   try {
-    writeFileSync(storePath, JSON.stringify([...keys]));
+    parsed = JSON.parse(readFileSync(storePath, 'utf8'));
+  } catch {
+    return emptyStore();
+  }
+  if (!isPlainObject(parsed) || !isPlainObject(parsed.shown)) return emptyStore();
+  const shown = {};
+  for (const [file, keys] of Object.entries(parsed.shown)) {
+    if (Array.isArray(keys)) shown[file] = keys.filter((key) => typeof key === 'string');
+  }
+  return { edited: parsed.edited === true, shown };
+}
+
+function writeStore(storePath, store) {
+  try {
+    writeFileSync(storePath, JSON.stringify(store));
   } catch {
     // Best-effort: a failed write only means the advice may repeat later.
   }
+}
+
+function partitionAgainstShown(findings, shown) {
+  const displayed = [];
+  const nextShown = new Map();
+  let pendingCount = 0;
+  let hiddenCount = 0;
+  for (const finding of findings) {
+    if (!nextShown.has(finding.file)) nextShown.set(finding.file, new Set());
+    const keysStillShown = nextShown.get(finding.file);
+    const shownBefore = shown[finding.file]?.includes(finding.key) === true;
+    if (shownBefore) {
+      keysStillShown.add(finding.key);
+      pendingCount += 1;
+    } else if (displayed.length < MAX_NEW_FINDINGS_PER_ANSWER) {
+      keysStillShown.add(finding.key);
+      displayed.push(finding);
+    } else {
+      hiddenCount += 1;
+    }
+  }
+  return { displayed, pendingCount, hiddenCount, nextShown };
+}
+
+function replaceShownSets(store, lintedFiles, nextShown) {
+  for (const file of lintedFiles) {
+    const keys = nextShown.get(file);
+    if (keys === undefined || keys.size === 0) {
+      delete store.shown[file];
+    } else {
+      store.shown[file] = [...keys];
+    }
+  }
+}
+
+function adviceLines(displayed, hiddenCount, pendingNotice) {
+  const lines = displayed.map((finding) => finding.text);
+  if (hiddenCount > 0) lines.push(`${hiddenCount} more new finding(s) not shown — run node ${LINT_SCRIPT_PATH} --all`);
+  if (pendingNotice !== null) lines.push(pendingNotice);
+  if (displayed.length > 0) lines.push(ADVICE_FOOTER);
+  return lines;
 }
 
 // ---------- entry ----------
@@ -279,41 +346,44 @@ if (argument === '--hook') {
     process.exit(0);
   }
   const eventName = event?.hook_event_name;
-  const storePath = seenStorePath(event?.session_id);
-  let findings = [];
+  const storePath = sessionStorePath(event?.session_id);
+  const store = storePath === null ? emptyStore() : readStore(storePath);
+  let lines;
   if (eventName === 'PostToolUse') {
-    const filePath = event?.tool_input?.file_path;
-    if (typeof filePath !== 'string' || designRootOf(filePath) === null) process.exit(0);
-    const truth = loadTruth(designRootOf(filePath));
-    lintFile(filePath, truth, findings);
+    const editedPath = event?.tool_input?.file_path;
+    if (typeof editedPath !== 'string' || designRootOf(editedPath) === null) process.exit(0);
+    const filePath = resolve(editedPath);
+    const findings = [];
+    lintFile(filePath, loadTruth(designRootOf(filePath)), findings, { withProse: false });
+    const { displayed, pendingCount, hiddenCount, nextShown } = partitionAgainstShown(findings, store.shown);
+    store.edited = true;
+    replaceShownSets(store, [filePath], nextShown);
+    const pendingNotice = pendingCount > 0
+      ? `${pendingCount} earlier finding(s) in ${filePath} still stand (shown before, not repeated)`
+      : null;
+    lines = adviceLines(displayed, hiddenCount, pendingNotice);
   } else if (eventName === 'Stop') {
+    const sessionEditedNoDesign = storePath !== null && !store.edited;
+    if (sessionEditedNoDesign) process.exit(0);
     const cwd = typeof event?.cwd === 'string' ? event.cwd : process.cwd();
-    const designRoot = join(cwd, 'design');
+    const designRoot = resolve(cwd, 'design');
     if (!existsSync(designRoot)) process.exit(0);
-    findings = lintAll(designRoot).findings;
+    const { findings, files } = lintAll(designRoot);
+    const { displayed, hiddenCount, nextShown } = partitionAgainstShown(findings, store.shown);
+    replaceShownSets(store, files, nextShown);
+    lines = adviceLines(displayed, hiddenCount, null);
   } else {
     process.exit(0);
   }
-  // Session dedup: the Stop deep pass subtracts what per-edit passes already said; every shown
-  // finding is recorded. No usable session_id → dedup off, advice may repeat (never breaks).
-  let toShow = findings;
-  if (storePath !== null && eventName === 'Stop') {
-    const seen = readSeen(storePath);
-    toShow = findings.filter((finding) => !seen.has(finding.key));
-  }
-  if (toShow.length > 0) {
+  if (lines.length > 0) {
     console.log(JSON.stringify({
       hookSpecificOutput: {
         hookEventName: eventName,
-        additionalContext: `design-lint (advisory, layer 3 of the design discipline):\n${relativize(toShow.map((finding) => finding.text)).join('\n')}`,
+        additionalContext: `${ADVICE_HEADER}\n${relativize(lines).join('\n')}`,
       },
     }));
-    if (storePath !== null) {
-      const seen = readSeen(storePath);
-      for (const finding of toShow) seen.add(finding.key);
-      writeSeen(storePath, seen);
-    }
   }
+  if (storePath !== null) writeStore(storePath, store);
   process.exit(0);
 }
 
@@ -340,7 +410,7 @@ if (argument === undefined) {
 if (designRootOf(argument) === null || isSkipped(argument)) process.exit(0);
 const truth = loadTruth(designRootOf(argument));
 const findings = [];
-lintFile(argument, truth, findings);
+lintFile(argument, truth, findings, { withProse: true });
 if (findings.length > 0) {
   console.error(`design-lint: ${argument} FAILED:`);
   for (const line of relativize(findings.map((finding) => finding.text))) console.error(`  - ${line}`);

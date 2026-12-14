@@ -517,19 +517,34 @@ const cases = [
   },
   {
     rule: 'P11 LINT-ON-IDLE',
-    label: 'an idle root session and two requests after it',
+    label: 'an idle root session after an edit of a clean design file, and two requests after it',
     failures: async () => {
       const fixture = createFixture({ designExists: true });
-      const [, firstRequest, secondRequest] = await replay(fixture, [
+      const cleanTokensFile = join(dirname(fixture.designedFile), 'tokens.css');
+      const [written, , firstRequest, secondRequest] = await replay(fixture, [
+        toolFinished('write', ROOT_SESSION, cleanTokensFile),
         sessionIdle(ROOT_SESSION),
         modelRequest(ROOT_SESSION),
         modelRequest(ROOT_SESSION),
       ]);
       const [basePrompt, findings, ...furtherEntries] = systemAfter(firstRequest);
       return [
+        ...unlessEqual('tool output of the clean edit', toolOutputAfter(written), TOOL_OUTPUT),
         ...unlessEqual('system of the first request around the findings', [basePrompt, ...furtherEntries], [BASE_SYSTEM_PROMPT]),
         ...unlessAdvice('findings of the first request', findings),
         ...unlessEqual('system of the second request', systemAfter(secondRequest), [BASE_SYSTEM_PROMPT]),
+      ];
+    },
+  },
+  {
+    rule: 'P11 LINT-ON-IDLE',
+    label: 'an idle root session that edited nothing inside design/',
+    failures: async () => {
+      const fixture = createFixture({ designExists: true });
+      const [, request] = await replay(fixture, [sessionIdle(ROOT_SESSION), modelRequest(ROOT_SESSION)]);
+      return [
+        ...unlessEqual('node calls', linesOf(fixture.nodeLog).length, 1),
+        ...unlessEqual('system', systemAfter(request), [BASE_SYSTEM_PROMPT]),
       ];
     },
   },
