@@ -102,13 +102,14 @@ input (many phases in one start) is orthogonal to the SINGLE-STEP-per-phase inva
   `map_put` / `map_delete` are `/mneme:map`'s and FORBIDDEN here.
 - `recall` / `remember`: FORBIDDEN — the engine runs recall itself and stages harvested artifacts
   itself; this skill never recalls or stages memory directly.
-- `staging_list` / `staging_resolve`: permitted ONLY inside `### BOUNDARY-CURATION` at a boundary
-  stop — `staging_list` to SHOW the queue, `staging_resolve` to apply the USER's explicit per-note
-  DIGIT choice. The DECISION is always the user's; the skill is only the hands. Resolving without
-  an explicit digit is a VIOLATION.
+- `staging_list` / `staging_resolve`: permitted ONLY inside `### BOUNDARY-CURATION` — at a boundary
+  stop and, through `### TERMINAL-CURATION`, at the `RUN COMPLETE` terminal — `staging_list` to
+  SHOW the queue, `staging_resolve` to apply the USER's explicit per-note DIGIT choice. The
+  DECISION is always the user's; the skill is only the hands. Resolving without an explicit digit
+  is a VIOLATION.
 - `notes_list`: permitted ONLY inside `### BOUNDARY-CURATION`, as `notes_list { id }` for the note
   a card's judge line names — the second body JUDGE-SUPERSEDE reads before a supersede
-  recommendation. Never a listing, never outside a boundary stop.
+  recommendation. Never a listing, never outside a boundary stop or `### TERMINAL-CURATION`.
 
 ## NEVER-DELEGATE-EXECUTE-STEP (VIOLATION = ABORT)
 
@@ -591,13 +592,56 @@ appeal.
   «(закрыта в прошлой сессии — декларация в логе)» — never invent evidence from memory of another
   session; the full history lives in `workflow_step_applied.used_notes`. AND the DATA line
   «дневник прогона — `/mneme:diary run <run_id>`» — a suggested command is DATA, not a menu. Then
-  `### MAP-HANDOFF`: the terminal stays exempt from HANDOFF-DECISION unless MAP-HANDOFF finds
-  touched map sections, and then it closes with that menu — when the working tree holds
-  uncommitted paths, in the next response after COMMIT-FIRST's commit block.
+  `### TERMINAL-CURATION` when the response's harvest line counts staged notes: the queue and its
+  batch menu close this response, and `### MAP-HANDOFF` follows in the response that closes the
+  notes question. Without staged notes `### MAP-HANDOFF` follows at once. The terminal stays
+  exempt from HANDOFF-DECISION unless TERMINAL-CURATION shows a queue (it closes with the batch
+  menu) or MAP-HANDOFF finds touched map sections (it closes with the map menu — when the working
+  tree holds uncommitted paths, in the next response after COMMIT-FIRST's commit block).
 - `RUN FAILED: <r>` → stop; print the failure reason in Russian.
 - `RUN ESCALATED at <p>/<s>: <r>` → the retry budget is exhausted; SHOW phase / step / reason and
   ASK the user how to proceed (Russian, numbered options — e.g. `1. повторить вручную`,
   `2. отредактировать фазу`, `3. прервать`). Do NOT silently loop.
+
+### TERMINAL-CURATION — the last phase's notes at `RUN COMPLETE`
+
+The last phase's harvest and the terminal arrive in ONE response — the engine's harvest line, then
+`RUN COMPLETE` — with no boundary between them, so no SOFT-NONSTOP stop curates what that phase
+staged. Left for the next run's boundary, those notes wait while their `file:line` drift, and
+curation rejects them for a stale line instead of their content. Live episode: run 4147c066 staged
+three notes at its terminal, and at the 7653afbd boundary two of them were rejected for stale lines
+of `design-lint.mjs` (note 0d16c7e9). So the terminal curates them while the lines are fresh,
+before the commit and the map:
+
+- TRIGGER — the harvest line of the `RUN COMPLETE` response, `Harvested <N> artifact(s) for phase
+  "<id>"; … the phase is closed.`, with N ≥ 1: the engine counts the notes it staged, and the
+  duplicates it dropped are not in N. `Harvested 0 artifact(s)` → no staging call: the terminal
+  goes straight to `### MAP-HANDOFF`, as before. A response whose harvest line is missing or
+  reshaped (an engine wording drift) is read the same way — no harvest line reads as N = 0 — so
+  the terminal degrades to the plain finale and never guesses a count.
+- THE WHOLE QUEUE — `staging_list` shows the whole staging queue, exactly as at a boundary stop:
+  notes of earlier runs and pending retire / re-anchor / retag requests included. dev does not
+  filter it: a card carries no run of origin, and a filter by text would be orchestration in the
+  markdown (THIN DISPATCHER).
+- PROTOCOL — `### BOUNDARY-CURATION` as it stands: the numbered queue, VERIFY-BEFORE-ACCEPT, the
+  batch menu with its single reasoned recommendation, per-note mode, JUDGE-SUPERSEDE,
+  RESOLVE-INDEX, and every resolve's payload per `### MENU-CONTEXT`. The render is the
+  staging-очередь template under its terminal head (the TERMINAL-HEAD paragraph of the templates).
+- FIRST RESPONSE — the Terminals branch summary (the RUN-COST line and the usage aggregate), the
+  diary line, then the queue and the batch menu: ONE DECISION. `### MAP-HANDOFF` does not run in
+  the first response — its commit block or its map menu would be a second DECISION beside the
+  notes menu.
+- PER-NOTE — a response that still asks about a note runs no `### MAP-HANDOFF`; «показать
+  целиком» re-asks that note alone. Silence = pause at any of these responses: the run is
+  complete, and the queue stands until the next boundary or finale curates it.
+- THE CLOSING DIGIT — `### MAP-HANDOFF` runs in the response that closes the notes question: after
+  the resolves and the «принято/отклонено/осталось» report on `1` or `3`, or on the per-note
+  answers once no note awaits a digit; on `4 — дальше` the notes stay queued, no call is made, and
+  MAP-HANDOFF runs at once in that response. MAP-HANDOFF itself is unchanged: when it reaches
+  COMMIT-FIRST, that commit block is the commit block of COMMIT-TURN-SPLIT and closes the
+  response; touched sections with nothing uncommitted close it with the two-chip map menu; with
+  nothing for MAP-HANDOFF to show, the response ends on the report — this section adds no commit
+  of its own.
 
 ### MAP-HANDOFF — the map after `RUN COMPLETE`
 
@@ -782,8 +826,10 @@ Every user-facing message of every mneme skill is assembled ONLY from these bloc
   script did and stops) and prompt (the composed command is DATA — the turn shows a line and
   stops), and terminal turns (`RUN COMPLETE` / `RUN FAILED` /
   `RUN ESCALATED` / abandoned) — there a suggested command is DATA, not a menu, and a finished
-  run has nothing to continue; the ONE exception is a `RUN COMPLETE` whose `### MAP-HANDOFF`
-  found touched map sections — it closes with that menu, in the next response after COMMIT-FIRST's
+  run has nothing to continue; the TWO exceptions are a `RUN COMPLETE` whose
+  `### TERMINAL-CURATION` shows a queue — it closes with the batch menu, and the map waits for
+  the digit that closes the notes question — and one whose `### MAP-HANDOFF` found
+  touched map sections — it closes with that menu, in the next response after COMMIT-FIRST's
   commit block when the working tree holds uncommitted paths. Launch is ALWAYS manual: `/mneme:dev` carries
   `disable-model-invocation`, so a menu option about running promises only «выдать готовую
   команду» — on the digit the agent performs note ACCEPTANCE itself and prints the ready command
@@ -924,6 +970,12 @@ declaration DATA-line renders exactly ONE of its two forms — the
 list, or «из бандла ничего не пригодилось» — showing what THIS phase just declared, raw ids and
 evidence only, never a precision/coverage number)
 
+TERMINAL-HEAD — on `RUN COMPLETE` (`### TERMINAL-CURATION`) the template's head line is «Прогон
+завершён: фаза <phase_id> положила в staging <N> заметок, всего в очереди <Q> — строки file:line
+сейчас свежие.» in place of the boundary's two sentences: <N> is the harvest line's count, <Q> the
+number of cards `staging_list` showed. The declaration line is left out — the terminal's summary
+already carries the usage aggregate; the queue and the batch menu stay as they are.
+
 **коммит-блок** — the COMMIT-TURN-SPLIT render, never in a message with the notes menu: it closes
 the response that carries the «принято/отклонено/осталось» report — and, on `RUN COMPLETE`, the
 terminal's response when `### MAP-HANDOFF` runs COMMIT-FIRST. DATA (diff-stat) + DATA (the ready
@@ -994,6 +1046,10 @@ line is DATA of the block, not the menu header)
 - SPEC-FRAME — before the work of every `execute_step` directive the run's spec is read once and
   its Knowledge frames the phase as DATA; a degraded or missing Knowledge is relayed once per
   session and never stops the work; the directive's missing Knowledge is recorded as engine debt.
+- TERMINAL-CURATION — on `RUN COMPLETE` whose harvest line counts staged notes, the whole queue
+  is curated by BOUNDARY-CURATION's protocol before the commit and the map: the first response
+  closes with the batch menu, MAP-HANDOFF waits for the digit that closes the notes question, and
+  a zero count or a missing harvest line passes straight to MAP-HANDOFF.
 - MAP-HANDOFF — on `RUN COMPLETE` only: the finale reads every section's commit and anchors in
   one map call, no body, and intersects the anchors (map's ANCHOR-LIST) with the files changed
   since that section's commit, the working tree and untracked files
@@ -1052,8 +1108,8 @@ line is DATA of the block, not the menu header)
 - OUTPUT-GRAMMAR — `## OUTPUT-GRAMMAR` here is the SINGLE source of truth for the five-block
   grammar of every mneme skill's output: at most one DECISION per message and nothing after it; a
   turn that leaves the user objects it just created closes with HANDOFF-DECISION (informational
-  finales and run terminals are exempt, the MAP-HANDOFF commit block and menu of `RUN COMPLETE`
-  aside); sibling
+  finales and run terminals are exempt, the TERMINAL-CURATION batch menu and the MAP-HANDOFF commit
+  block and menu of `RUN COMPLETE` aside); sibling
   skills reference it and carry only their own layer-3 templates.
 - The skill does NOT decide sequencing / gates / retry, does NOT run done-when commands, does NOT
   call recall / remember, does NOT encode step semantics (single-step), and does NOT create

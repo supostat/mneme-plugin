@@ -9,7 +9,7 @@
 // TEST, not the next live episode. The same argument covers every other fact a skill's text
 // states about itself — the finale class it claims, the bundle script it invokes, the tools it is
 // granted — and each of those facts is pinned by ONE map here, never by a second copy elsewhere.
-// Twenty-five checks:
+// Twenty-seven checks:
 //
 //   (a) every non-dev skill declares its expected FINALE-CLASS token — and never both;
 //   (b) handoff finales (plan, fix, migrate) reference HANDOFF-DECISION and carry a closing
@@ -187,6 +187,19 @@
 //       whitespace-normalized. Both are read inside their own item, so the literal moved out of
 //       the owner — into the CONTROL-STATES bullet right under it — turns the check red, where a
 //       search over the whole file would stay green.
+//   (aa) TERMINAL-CURATION — the last phase's staged notes are curated on `RUN COMPLETE`, before
+//       the commit and the map. (aa1) dev carries `### TERMINAL-CURATION` at a line start;
+//       (aa2) the section, whitespace-normalized, states its eleven clauses: the trigger
+//       `Harvested <N> artifact(s)`, the zero count `Harvested 0 artifact(s)` and a missing line
+//       read as zero, the whole queue from `staging_list`, BOUNDARY-CURATION as it stands,
+//       MAP-HANDOFF kept out of the first response and run in the response that closes the
+//       notes question, `4 — дальше` leaving the notes queued, COMMIT-FIRST's block as
+//       COMMIT-TURN-SPLIT's, no MAP-HANDOFF while a note awaits a digit, and the report ending a
+//       response the map leaves silent; (aa3) the `RUN COMPLETE` item names TERMINAL-CURATION
+//       before MAP-HANDOFF; (aa4) the Permissions items of the staging tools and of notes_list
+//       grant them to it; (aa5) the HANDOFF-DECISION item excepts its batch menu; (aa6) Rules
+//       carry its bullet and the OUTPUT-GRAMMAR bullet excepts it; (aa7) the TERMINAL-HEAD
+//       paragraph of the templates carries the terminal head line of the staging-очередь render.
 //
 // Dev tooling: lives at the repo ROOT, never inside plugin/ (same rule as the other check-*).
 //
@@ -1320,6 +1333,67 @@ for (const { name, item, text, repair } of controlStatesCarriers) {
   }
 }
 
+// (aa) the last phase's notes curated on RUN COMPLETE, before the commit and the map
+const TERMINAL_CURATION_ANCHORS = [
+  'Harvested <N> artifact(s)',
+  'Harvested 0 artifact(s)',
+  'no harvest line reads as N = 0',
+  '`staging_list` shows the whole staging queue',
+  '`### BOUNDARY-CURATION` as it stands',
+  '`### MAP-HANDOFF` does not run in the first response',
+  'runs in the response that closes the notes question',
+  'on `4 — дальше` the notes stay queued',
+  'is the commit block of COMMIT-TURN-SPLIT',
+  'a response that still asks about a note runs no `### MAP-HANDOFF`',
+  'the response ends on the report',
+];
+const TERMINAL_HEAD_LINE =
+  'Прогон завершён: фаза <phase_id> положила в staging <N> заметок, всего в очереди <Q> — строки file:line сейчас свежие.';
+
+const terminalCuration = sectionOf(devText, /^### TERMINAL-CURATION\b/m);
+if (terminalCuration === null) {
+  failures.push("dev: no `### TERMINAL-CURATION` section — the last phase's notes would wait for the next run's boundary");
+} else {
+  for (const anchor of TERMINAL_CURATION_ANCHORS.filter((literal) => !normalize(terminalCuration).includes(literal))) {
+    failures.push(`dev: TERMINAL-CURATION does not say «${anchor}» — restore the clause in its section`);
+  }
+}
+
+const runCompleteItem = listItemOpenedBy(devText, /^- `RUN COMPLETE`/m) ?? '';
+const curationAt = runCompleteItem.indexOf('TERMINAL-CURATION');
+const mapHandoffAt = runCompleteItem.indexOf('MAP-HANDOFF');
+if (curationAt === -1) {
+  failures.push("dev: the RUN COMPLETE terminal does not name TERMINAL-CURATION — the last phase's notes would wait for the next run");
+} else if (mapHandoffAt !== -1 && mapHandoffAt < curationAt) {
+  failures.push('dev: the RUN COMPLETE terminal names MAP-HANDOFF before TERMINAL-CURATION — the commit and the map would come before the notes');
+}
+
+const terminalCurationGrants = [
+  { tool: 'staging_list / staging_resolve', opening: /^- `staging_list` \/ `staging_resolve`:/m },
+  { tool: 'notes_list', opening: /^- `notes_list`:/m },
+];
+for (const { tool, opening } of terminalCurationGrants) {
+  if (!(listItemOpenedBy(devPermissions, opening) ?? '').includes('TERMINAL-CURATION')) {
+    failures.push(`dev: Permissions do not grant ${tool} to TERMINAL-CURATION — the terminal could not show or resolve the queue`);
+  }
+}
+
+if (!(listItemOpenedBy(devText, /^- HANDOFF-DECISION\b/m) ?? '').includes('TERMINAL-CURATION')) {
+  failures.push('dev: HANDOFF-DECISION does not except the TERMINAL-CURATION menu of RUN COMPLETE — it exempts every terminal');
+}
+
+if (!/^- TERMINAL-CURATION\b/m.test(devRules)) {
+  failures.push('dev: no `- TERMINAL-CURATION` bullet in Rules');
+}
+if (!(listItemOpenedBy(devRules, /^- OUTPUT-GRAMMAR\b/m) ?? '').includes('TERMINAL-CURATION')) {
+  failures.push('dev: the OUTPUT-GRAMMAR bullet in Rules does not except TERMINAL-CURATION — it exempts every terminal');
+}
+
+const terminalHead = paragraphOpenedBy(sectionOf(devText, /^### Dev templates\b/m) ?? '', /^TERMINAL-HEAD —/m);
+if (!normalize(terminalHead ?? '').includes(TERMINAL_HEAD_LINE)) {
+  failures.push(`dev: the TERMINAL-HEAD paragraph of the templates does not carry «${TERMINAL_HEAD_LINE}» — the terminal queue would open with the boundary's head`);
+}
+
 if (failures.length > 0) {
   console.error('Handoff-finale sync check FAILED:');
   for (const failure of failures) console.error(`  - ${failure}`);
@@ -1327,5 +1401,5 @@ if (failures.length > 0) {
 }
 
 console.log(
-  'Handoff-finale sync check passed: finale classes declared, handoff menus in place, staging grants curated, contract replicas aligned, no stale markers, MENU-CONTEXT replicas aligned and unweakened, SPEC-REVIEW-MENU replicas aligned with self-endorsement barred, invoked bundle scripts present, allowed-tools grants matching their contracts, the handoff phrase shared by design and plan, resume free of event-log markers, RESOLVE-INDEX replicas aligned and never retried, the map contract anchored where it is consumed, the model-invocable registry pinned to exactly the diary and prompt skills, the diary contract anchored in dev\'s terminal and the diary skill with its skill-candidate rule, and every command the skills name and hand over resolved to the bundle\'s own — real names, route templates shaped like their targets\' arguments, handoff lines byte-identical across finales, prompt\'s triggers and self-check labels, every entry named in setup\'s finale, and the spec line shapes replicated in plan and fix, each checked in its review step, with the dep-edge marks in the phase title, and plan\'s evidence rules — a tool\'s self-test cases derived from its rules one to one and compared in Step 6, a sufficiency claim backed by a run in Step 3 or marked unverified, and dev\'s harvest evidence rules — an artifact claiming only what its phase observed, one mutation per spec run named against the check it broke — with the lines read before an accept recommendation in the dev and diary curations, and the dedup judge\'s contract — its card forms quoted, the supersede chip ruled and stamped in four curations, setup\'s consent and adopt anchors, and the tools they need — and the map handoff: dev\'s complete-run finale offering `/mneme:map run <run_id>` only over touched sections, map\'s run form with the run\'s spec and its code-grounded invariants, prompt never composing it, the diff rule counting the working tree in both skills, the commit before the hand-over and the clusters waiting for it, a covered cluster re-described by its own section\'s diff — and plan\'s HEAD-LINT-RUN: lint criteria run against HEAD before the review menu under the third Bash carve-out, with their clauses, count and review line in place — and the map\'s anchors read in one call: dev\'s finale and plan\'s domain pick read no body, map reads whole only the section a cluster rewrites, and the anchor list is read whole-element in all three — and the run\'s spec taken from the engine: dev frames every phase with it and starts by slug, map and resume read it in one call, diary names it, and no skill computes the corpus path — and the control-states item of the etalon acceptance carried once by design\'s ETALON-ACCEPTANCE and once by plan\'s replica.',
+  'Handoff-finale sync check passed: finale classes declared, handoff menus in place, staging grants curated, contract replicas aligned, no stale markers, MENU-CONTEXT replicas aligned and unweakened, SPEC-REVIEW-MENU replicas aligned with self-endorsement barred, invoked bundle scripts present, allowed-tools grants matching their contracts, the handoff phrase shared by design and plan, resume free of event-log markers, RESOLVE-INDEX replicas aligned and never retried, the map contract anchored where it is consumed, the model-invocable registry pinned to exactly the diary and prompt skills, the diary contract anchored in dev\'s terminal and the diary skill with its skill-candidate rule, and every command the skills name and hand over resolved to the bundle\'s own — real names, route templates shaped like their targets\' arguments, handoff lines byte-identical across finales, prompt\'s triggers and self-check labels, every entry named in setup\'s finale, and the spec line shapes replicated in plan and fix, each checked in its review step, with the dep-edge marks in the phase title, and plan\'s evidence rules — a tool\'s self-test cases derived from its rules one to one and compared in Step 6, a sufficiency claim backed by a run in Step 3 or marked unverified, and dev\'s harvest evidence rules — an artifact claiming only what its phase observed, one mutation per spec run named against the check it broke — with the lines read before an accept recommendation in the dev and diary curations, and the dedup judge\'s contract — its card forms quoted, the supersede chip ruled and stamped in four curations, setup\'s consent and adopt anchors, and the tools they need — and the map handoff: dev\'s complete-run finale offering `/mneme:map run <run_id>` only over touched sections, map\'s run form with the run\'s spec and its code-grounded invariants, prompt never composing it, the diff rule counting the working tree in both skills, the commit before the hand-over and the clusters waiting for it, a covered cluster re-described by its own section\'s diff — and plan\'s HEAD-LINT-RUN: lint criteria run against HEAD before the review menu under the third Bash carve-out, with their clauses, count and review line in place — and the map\'s anchors read in one call: dev\'s finale and plan\'s domain pick read no body, map reads whole only the section a cluster rewrites, and the anchor list is read whole-element in all three — and the run\'s spec taken from the engine: dev frames every phase with it and starts by slug, map and resume read it in one call, diary names it, and no skill computes the corpus path — and the control-states item of the etalon acceptance carried once by design\'s ETALON-ACCEPTANCE and once by plan\'s replica — and the last phase\'s notes curated on RUN COMPLETE: dev\'s TERMINAL-CURATION section with its clauses, named before MAP-HANDOFF in the terminal, granted the staging tools and notes_list, excepted in HANDOFF-DECISION and the OUTPUT-GRAMMAR rule, with its Rules bullet and the terminal head of the queue.',
 );
