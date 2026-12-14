@@ -46,7 +46,7 @@ import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { collectStyleContexts, scanRawValues, parseTokens, parseFontFaces, GENERIC_FAMILIES, findDuplicateTokens, parseColor, colorsMatch } from './design-rules.mjs';
+import { collectStyleContexts, scanRawValues, parseTokens, parseFontFaces, GENERIC_FAMILIES, findDuplicateTokens, parseColor, colorsMatch, checkContrastPairs, readCssSchemeRoles, describeContrastPair } from './design-rules.mjs';
 
 // Em-dash saturation (the impeccable calibration): humans use em dashes legitimately, so the
 // finding fires only on the AI saturation pattern — at least 8 dashes AND a density of one per
@@ -188,6 +188,16 @@ function lintAppCss(filePath, content, truth, findings) {
   }
 }
 
+// Only complete pairs are advised: a missing or unreadable role is the contrast gate's to
+// refuse at the book's fixation, and a tokens.css without colour roles stays quiet.
+function lintContrast(filePath, content, findings) {
+  for (const violation of checkContrastPairs(readCssSchemeRoles(content)).violations) {
+    if (violation.code !== 'LOW-CONTRAST') continue;
+    findings.push(makeFinding('LOW-CONTRAST', filePath, `${violation.scheme} ${violation.foreground} on ${violation.background}`,
+      `LOW-CONTRAST ${filePath}:${violation.line} — ${describeContrastPair(violation)}`));
+  }
+}
+
 function lintFile(filePath, truth, findings, { withProse }) {
   if (isSkipped(filePath) || !existsSync(filePath)) return;
   const content = readFileSync(filePath, 'utf8');
@@ -197,6 +207,7 @@ function lintFile(filePath, truth, findings, { withProse }) {
       findings.push(makeFinding('DUPLICATE-TOKEN', filePath, duplicate,
         `DUPLICATE-TOKEN ${filePath}:${lineOf(content, duplicate)} — custom property ${duplicate} is declared more than once; one token, one truth`));
     }
+    lintContrast(filePath, content, findings);
     return;
   }
   if (name === 'app.css') {

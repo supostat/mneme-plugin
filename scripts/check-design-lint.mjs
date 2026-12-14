@@ -20,6 +20,8 @@ import { fileURLToPath } from 'node:url';
 const scriptsDir = dirname(fileURLToPath(import.meta.url));
 const lint = resolve(scriptsDir, '..', 'plugin', 'scripts', 'design-lint.mjs');
 const checker = resolve(scriptsDir, '..', 'plugin', 'scripts', 'check-design-etalon.mjs');
+const contrastGate = resolve(scriptsDir, '..', 'plugin', 'scripts', 'check-design-contrast.mjs');
+const CONTRAST_TOKENS = readFileSync(resolve(scriptsDir, 'fixtures', 'design-contrast', 'tokens.css'), 'utf8');
 
 const failures = [];
 
@@ -377,6 +379,39 @@ for (const [label, legacyStoreText] of [['array', '["x"]'], ['broken-json', '{no
     if (advice !== '') failures.push(`r11-legacy-${label}: the rewritten store must keep Stop quiet about the shown finding (got: ${advice.slice(0, 160)})`);
   });
 }
+
+// --- contrast: LOW-CONTRAST advice on tokens.css edits, from the same pair table as the gate ---
+const LIGHT_MUTED_BELOW = ['--color-muted: #5f6672;', '--color-muted: #888888;'];
+const DARK_TEXT_BELOW = ['--color-text: #e8eaed;', '--color-text: #2a2a2a;'];
+const contrastTokensWith = (...replacements) => replacements.reduce((css, [from, to]) => css.replace(from, to), CONTRAST_TOKENS);
+const contrastPairsOf = (lines) => new Set(lines
+  .map((line) => line.match(/^LOW-CONTRAST (?:\S+ — )?((?:light|dark) color-[\w-]+ on color-[\w-]+):/))
+  .filter((match) => match !== null)
+  .map((match) => match[1]));
+
+withSession('l1-lint-low', { tokens: contrastTokensWith(LIGHT_MUTED_BELOW) }, ({ edit }) => {
+  const advice = edit('system', 'tokens.css');
+  if (!/^LOW-CONTRAST \S+tokens\.css:\d+ — light color-muted on color-bg: 3\.54:1 < 4\.5:1$/m.test(advice)) {
+    failures.push(`l1-lint-low: an edit of tokens.css with a failing pair must advise LOW-CONTRAST (got: ${advice.slice(0, 240)})`);
+  }
+});
+
+withSession('l2-lint-quiet', {}, ({ edit }) => {
+  const advice = edit('system', 'tokens.css');
+  if (advice.includes('LOW-CONTRAST') || advice.includes('MISSING-ROLE')) {
+    failures.push(`l2-lint-quiet: tokens.css without colour roles must get no contrast advice (got: ${advice.slice(0, 240)})`);
+  }
+});
+
+withSession('l3-lint-parity', { tokens: contrastTokensWith(LIGHT_MUTED_BELOW, DARK_TEXT_BELOW) }, ({ root, edit }) => {
+  const advisedPairs = contrastPairsOf(edit('system', 'tokens.css').split('\n'));
+  const gateRun = spawnSync(process.execPath, [contrastGate, join(root, 'design', 'system', 'tokens.css')], { encoding: 'utf8' });
+  const gatedPairs = contrastPairsOf(gateRun.stderr.split('\n'));
+  const sameSets = advisedPairs.size === gatedPairs.size && [...advisedPairs].every((pair) => gatedPairs.has(pair));
+  if (gatedPairs.size === 0 || !sameSets) {
+    failures.push(`l3-lint-parity: the advised pairs must equal the gate's LOW-CONTRAST pairs (advised: ${[...advisedPairs].join(', ')}; gate: ${[...gatedPairs].join(', ')})`);
+  }
+});
 
 // --- node guard: the REAL hooks.json command under sh, with and without node on PATH ---
 {

@@ -1,7 +1,8 @@
-// design-rules.mjs — the SINGLE source of the design-value heuristics, consumed by BOTH
-// check-design-etalon.mjs (the blocking fixation gate) and design-lint.mjs (the advisory
-// drift watcher). Keeping the rules in one module makes "the two layers never disagree"
-// a property of the construction, not of a parity test.
+// design-rules.mjs — the SINGLE source of the design-value heuristics, consumed by
+// check-design-etalon.mjs (the blocking fixation gate), check-design-contrast.mjs (the blocking
+// contrast gate of the design book) and design-lint.mjs (the advisory drift watcher). Keeping
+// the rules in one module makes "the layers never disagree" a property of the construction,
+// not of a parity test.
 //
 // Scan granularity is the CSS DECLARATION (split on /[;{}\n]/), never the line: a var(--…)
 // in a NEIGHBORING declaration must not mask a raw value on the same line (the raw-px
@@ -177,4 +178,178 @@ export function findDuplicateTokens(css) {
     }
   }
   return [...duplicates];
+}
+
+// ---------- contrast of the colour-role pairs (WCAG 2.x) ----------
+
+export const TEXT_CONTRAST_MINIMUM = 4.5;
+export const CONTROL_CONTRAST_MINIMUM = 3;
+
+export const CONTRAST_ROLES = [
+  'bg', 'surface', 'text', 'muted', 'accent', 'on-accent', 'danger', 'control-border', 'focus',
+];
+
+const textPair = (foreground, background) => ({ foreground, background, kind: 'text', minimum: TEXT_CONTRAST_MINIMUM });
+const controlPair = (foreground, background) => ({ foreground, background, kind: 'controls', minimum: CONTROL_CONTRAST_MINIMUM });
+
+export const CONTRAST_PAIRS = [
+  textPair('text', 'bg'),
+  textPair('text', 'surface'),
+  textPair('muted', 'bg'),
+  textPair('muted', 'surface'),
+  textPair('danger', 'bg'),
+  textPair('danger', 'surface'),
+  textPair('on-accent', 'accent'),
+  controlPair('control-border', 'bg'),
+  controlPair('control-border', 'surface'),
+  controlPair('focus', 'bg'),
+  controlPair('focus', 'surface'),
+];
+
+function relativeLuminance({ r, g, b }) {
+  const linearChannel = (channel) => {
+    const normalized = channel / 255;
+    return normalized <= 0.04045 ? normalized / 12.92 : ((normalized + 0.055) / 1.055) ** 2.4;
+  };
+  return 0.2126 * linearChannel(r) + 0.7152 * linearChannel(g) + 0.0722 * linearChannel(b);
+}
+
+export function contrastRatio(foreground, background) {
+  const [lighter, darker] = [relativeLuminance(foreground), relativeLuminance(background)].sort((a, b) => b - a);
+  return (lighter + 0.05) / (darker + 0.05);
+}
+
+export function formatContrastRatio(ratio) {
+  return ratio.toFixed(2);
+}
+
+function compositeOver(color, backdrop) {
+  if (color.a >= 1) return color;
+  const blendChannel = (channel) => color[channel] * color.a + backdrop[channel] * (1 - color.a);
+  return { r: blendChannel('r'), g: blendChannel('g'), b: blendChannel('b'), a: 1 };
+}
+
+const LIGHT_SCHEME_SELECTOR = ':root';
+const DARK_SCHEME_MEDIA = /^@media\s*\(\s*prefers-color-scheme\s*:\s*dark\s*\)$/i;
+
+const isLightSchemeBlock = (blockStack) => blockStack.length === 1 && blockStack[0] === LIGHT_SCHEME_SELECTOR;
+const isDarkSchemeBlock = (blockStack) => blockStack.length === 2
+  && DARK_SCHEME_MEDIA.test(blockStack[0]) && blockStack[1] === LIGHT_SCHEME_SELECTOR;
+
+// Custom properties of the two colour schemes of a tokens.css: light is `:root` outside any
+// at-rule, dark is light overridden by `:root` inside `@media (prefers-color-scheme: dark)`.
+// Each scheme maps a property name to { value, line }; the last declaration of a block wins,
+// as in the cascade.
+export function parseColorSchemes(css) {
+  const withoutComments = css.replace(/\/\*[\s\S]*?\*\//g, (comment) => comment.replace(/[^\n]/g, ' '));
+  const light = new Map();
+  const darkOverrides = new Map();
+  const blockStack = [];
+  let buffer = '';
+  let bufferStart = 0;
+  const lineAt = (offset) => withoutComments.slice(0, offset).split('\n').length;
+  const flushDeclaration = () => {
+    const declaration = buffer.match(/^(\s*)(--[\w-]+)\s*:\s*([\s\S]*?)\s*$/);
+    if (declaration !== null) {
+      const entry = { value: declaration[3], line: lineAt(bufferStart + declaration[1].length) };
+      if (isLightSchemeBlock(blockStack)) light.set(declaration[2], entry);
+      if (isDarkSchemeBlock(blockStack)) darkOverrides.set(declaration[2], entry);
+    }
+  };
+  for (let index = 0; index < withoutComments.length; index += 1) {
+    const char = withoutComments[index];
+    if (char === '{') {
+      blockStack.push(buffer.trim().replace(/\s+/g, ' '));
+    } else if (char === '}') {
+      flushDeclaration();
+      blockStack.pop();
+    } else if (char === ';') {
+      flushDeclaration();
+    } else {
+      buffer += char;
+      continue;
+    }
+    buffer = '';
+    bufferStart = index + 1;
+  }
+  return { light, dark: new Map([...light, ...darkOverrides]) };
+}
+
+const VARIABLE_REFERENCE = /^var\(\s*(--[\w-]+)\s*\)$/;
+
+function resolveColor(declarations, name, visitedNames) {
+  const declaration = declarations.get(name);
+  if (declaration === undefined || visitedNames.has(name)) return null;
+  const reference = declaration.value.match(VARIABLE_REFERENCE);
+  if (reference === null) return parseColor(declaration.value);
+  return resolveColor(declarations, reference[1], new Set([...visitedNames, name]));
+}
+
+// Role entries of one scheme: role → { value, line, color }, `color` null when unreadable.
+function rolesOfScheme(declarations) {
+  const roles = new Map();
+  for (const role of CONTRAST_ROLES) {
+    const name = `--color-${role}`;
+    const declaration = declarations.get(name);
+    if (declaration === undefined) continue;
+    roles.set(role, { ...declaration, color: resolveColor(declarations, name, new Set()) });
+  }
+  return roles;
+}
+
+export function readCssSchemeRoles(css) {
+  const schemes = parseColorSchemes(css);
+  return { light: rolesOfScheme(schemes.light), dark: rolesOfScheme(schemes.dark) };
+}
+
+// Role entries of one draft fixture's `color` object (role → literal value).
+export function readFixtureRoles(colors) {
+  const roles = new Map();
+  for (const role of CONTRAST_ROLES) {
+    if (!Object.hasOwn(colors, role)) continue;
+    const value = colors[role];
+    roles.set(role, { value: String(value), line: null, color: typeof value === 'string' ? parseColor(value) : null });
+  }
+  return roles;
+}
+
+const isReadable = (roleEntry) => roleEntry !== undefined && roleEntry.color !== null;
+
+// Checks every pair of CONTRAST_PAIRS in every scheme of `rolesByScheme` ({ light, dark }).
+// A foreground with alpha is composited over its pair's background, a background with alpha
+// over color-bg. `measurements` holds every pair that could be computed.
+export function checkContrastPairs(rolesByScheme) {
+  const violations = [];
+  const measurements = [];
+  const schemes = Object.keys(rolesByScheme);
+  for (const role of CONTRAST_ROLES) {
+    if (schemes.some((scheme) => !rolesByScheme[scheme].has(role))) violations.push({ code: 'MISSING-ROLE', role });
+  }
+  for (const scheme of schemes) {
+    const roles = rolesByScheme[scheme];
+    for (const [role, roleEntry] of roles) {
+      if (roleEntry.color === null) violations.push({ code: 'UNREADABLE-COLOR', scheme, role, value: roleEntry.value });
+    }
+    const base = roles.get('bg');
+    if (!isReadable(base)) continue;
+    if (base.color.a < 1) {
+      violations.push({ code: 'TRANSLUCENT-BASE', scheme, value: base.value });
+      continue;
+    }
+    for (const pair of CONTRAST_PAIRS) {
+      const foreground = roles.get(pair.foreground);
+      const background = roles.get(pair.background);
+      if (!isReadable(foreground) || !isReadable(background)) continue;
+      const backdrop = compositeOver(background.color, base.color);
+      const ratio = contrastRatio(compositeOver(foreground.color, backdrop), backdrop);
+      const measurement = { scheme, ...pair, ratio, line: foreground.line };
+      measurements.push(measurement);
+      if (ratio < pair.minimum) violations.push({ code: 'LOW-CONTRAST', ...measurement });
+    }
+  }
+  return { violations, measurements };
+}
+
+export function describeContrastPair({ scheme, foreground, background, ratio, minimum }) {
+  return `${scheme} color-${foreground} on color-${background}: ${formatContrastRatio(ratio)}:1 < ${minimum}:1`;
 }
