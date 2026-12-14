@@ -1,0 +1,20 @@
+.button {
+  min-height: var(--space-target);
+  min-width: var(--space-target);
+  border: 1px solid var(--color-control-border);
+}
+
+.button:focus:not(:focus-visible) {
+  outline: none;
+}
+
+.button:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.button:disabled,
+.button[aria-disabled="true"] {
+  color: var(--color-muted);
+  cursor: not-allowed;
+}

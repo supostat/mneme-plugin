@@ -413,6 +413,87 @@ withSession('l3-lint-parity', { tokens: contrastTokensWith(LIGHT_MUTED_BELOW, DA
   }
 });
 
+// --- control states: OUTLINE-REMOVED on app.css and pages, SMALL-TARGET on tokens.css ---
+const appCssOf = (root) => join(root, 'design', 'system', 'app.css');
+const pageOf = (root) => join(root, 'design', 'pages', 'page', 'page.html');
+const tokensOf = (root) => join(root, 'design', 'system', 'tokens.css');
+const OUTLINE_NONE = '.button:focus { outline: none; }\n';
+const FOCUS_RING = '.button:focus-visible { outline: 2px solid var(--color-focus); }\n';
+const OUTLINE_REMOVED_TAIL = '— the focus outline is removed and no :focus-visible rule in this file draws a replacement';
+
+function expectNoFinding(name, result, findingName) {
+  if (result.status !== 0 || result.stderr.includes(findingName)) {
+    failures.push(`${name}: expected exit 0 without ${findingName}, got exit ${result.status}: ${result.stderr.trim().slice(0, 200)}`);
+  }
+}
+
+withProject({ appCss: OUTLINE_NONE }, (root) => {
+  expectFinding('o1-outline-none', runLint([appCssOf(root)]), `app.css:1 («outline: none») ${OUTLINE_REMOVED_TAIL}`);
+});
+withProject({ appCss: '.button:focus { outline: 0; }\n' }, (root) => {
+  expectFinding('o2-outline-zero', runLint([appCssOf(root)]), 'OUTLINE-REMOVED');
+});
+withProject({ appCss: OUTLINE_NONE + FOCUS_RING }, (root) => {
+  expectNoFinding('o3-focus-visible-replaces', runLint([appCssOf(root)]), 'OUTLINE-REMOVED');
+});
+withProject({ etalon: GOOD_ETALON.replace('<style>', '<style>button:focus { outline: none; } ') }, (root) => {
+  expectFinding('o4-style-block', runLint([pageOf(root)]), `page.html:7 («outline: none») ${OUTLINE_REMOVED_TAIL}`);
+});
+withProject({ etalon: GOOD_ETALON.replace('One dash — fine.', '<button style="outline: none">Go</button>') }, (root) => {
+  expectFinding('o5-style-attribute', runLint([pageOf(root)]), 'OUTLINE-REMOVED');
+});
+withProject({ appCss: '/* .button:focus { outline: none; } */\n' }, (root) => {
+  expectNoFinding('o6-commented-removal', runLint([appCssOf(root)]), 'OUTLINE-REMOVED');
+});
+withProject({ appCss: `${OUTLINE_NONE}/* :focus-visible ring lives in the shell */\n` }, (root) => {
+  expectFinding('o7-commented-focus-visible', runLint([appCssOf(root)]), 'OUTLINE-REMOVED');
+});
+withProject({ appCss: '.panel { outline: 2px solid var(--color-focus); outline-offset: 0; }\n' }, (root) => {
+  expectNoFinding('o8-visible-outline', runLint([appCssOf(root)]), 'OUTLINE-REMOVED');
+});
+withProject({ appCss: OUTLINE_NONE, intentional: [{ value: 'outline: none', reason: 'the focus ring lives in the shell' }] }, (root) => {
+  expectNoFinding('o9-intentional', runLint([appCssOf(root)]), 'OUTLINE-REMOVED');
+});
+withSession('o10-hook-outline', { appCss: OUTLINE_NONE }, ({ edit }) => {
+  const advice = edit('system', 'app.css');
+  if (!advice.includes('OUTLINE-REMOVED')) {
+    failures.push(`o10-hook-outline: an edit of app.css without a focus ring must advise OUTLINE-REMOVED (got: ${advice.slice(0, 240)})`);
+  }
+});
+
+const tokensWithTarget = (value) => TOKENS.replace('}', `  --space-target: ${value};\n}`);
+const DARK_TARGET_OVERRIDE = '@media (prefers-color-scheme: dark) {\n  :root {\n    --space-target: 20px;\n  }\n}\n';
+const smallTargetLines = (result) => result.stderr.split('\n').filter((line) => line.includes('SMALL-TARGET '));
+
+function expectOneSmallTarget(name, result, expected) {
+  const lines = smallTargetLines(result);
+  if (result.status === 0 || lines.length !== 1 || !lines[0].includes(expected)) {
+    failures.push(`${name}: expected exactly one SMALL-TARGET line with «${expected}», got exit ${result.status}: ${result.stderr.trim().slice(0, 240)}`);
+  }
+}
+
+withProject({ tokens: tokensWithTarget('20px') }, (root) => {
+  expectOneSmallTarget('t1-below', runLint([tokensOf(root)]), 'tokens.css:9 — light --space-target is 20px (20px), below the 24×24 CSS px target (WCAG 2.2 SC 2.5.8)');
+});
+withProject({ tokens: tokensWithTarget('24px') }, (root) => {
+  expectNoFinding('t2-exactly-minimum', runLint([tokensOf(root)]), 'SMALL-TARGET');
+});
+withProject({ tokens: tokensWithTarget('1.25rem') }, (root) => {
+  expectOneSmallTarget('t3-rem-below', runLint([tokensOf(root)]), 'light --space-target is 1.25rem (20px)');
+});
+withProject({ tokens: tokensWithTarget('1.5rem') }, (root) => {
+  expectNoFinding('t4-rem-minimum', runLint([tokensOf(root)]), 'SMALL-TARGET');
+});
+withProject({ tokens: tokensWithTarget('24px') + DARK_TARGET_OVERRIDE }, (root) => {
+  expectOneSmallTarget('t5-dark-override', runLint([tokensOf(root)]), 'dark --space-target is 20px (20px)');
+});
+withProject({}, (root) => {
+  expectNoFinding('t6-no-token', runLint([tokensOf(root)]), 'SMALL-TARGET');
+});
+withProject({ tokens: tokensWithTarget('calc(1rem + 8px)') }, (root) => {
+  expectNoFinding('t7-unreadable', runLint([tokensOf(root)]), 'SMALL-TARGET');
+});
+
 // --- node guard: the REAL hooks.json command under sh, with and without node on PATH ---
 {
   const hooksJson = JSON.parse(readFileSync(resolve(scriptsDir, '..', 'plugin', 'hooks', 'hooks.json'), 'utf8'));

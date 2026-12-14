@@ -25,6 +25,12 @@
 // Fail-open: unreadable stdin, unknown events, missing fields — silent exit 0; an advisor
 // has no right to break someone's session.
 //
+// Findings by file: tokens.css — DUPLICATE-TOKEN, LOW-CONTRAST, SMALL-TARGET (--space-target
+// below 24 CSS px, light and dark); app.css — FOREIGN-COLOR, FOREIGN-FONT-SIZE,
+// FOREIGN-FONT-FAMILY, OUTLINE-REMOVED; pages (*.html) — RAW-HEX, RAW-PX, SECOND-FAMILY,
+// EM-DASH-OVERUSE, OUTLINE-REMOVED (outline: none or 0 with no :focus-visible rule in the same
+// file).
+//
 // Truth: the PROJECT's design/system/tokens.css (colors and the font-size scale from custom
 // properties) and design/system/fonts.css (@font-face families) + generic fallbacks.
 // Intentional exceptions: design/system/lint-intentional.json — [{value, reason, files?}] —
@@ -39,14 +45,14 @@
 // keeps quiet about them. At most 5 new findings per answer; the rest surface on the next pass.
 // A missing or unusable session_id disables the store — Stop sweeps every time, advice repeats.
 //
-// The raw-value heuristics come from design-rules.mjs — the SAME module the fixation checker
+// The heuristics come from design-rules.mjs — the SAME module the fixation checker
 // uses, so the two layers cannot disagree by construction.
 
 import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { collectStyleContexts, scanRawValues, parseTokens, parseFontFaces, GENERIC_FAMILIES, findDuplicateTokens, parseColor, colorsMatch, checkContrastPairs, readCssSchemeRoles, describeContrastPair } from './design-rules.mjs';
+import { collectStyleContexts, scanRawValues, parseTokens, parseFontFaces, GENERIC_FAMILIES, findDuplicateTokens, parseColor, colorsMatch, checkContrastPairs, readCssSchemeRoles, describeContrastPair, findRemovedOutlines, readTargetSizes, TARGET_SIZE_TOKEN, TARGET_SIZE_MINIMUM_PX } from './design-rules.mjs';
 
 // Em-dash saturation (the impeccable calibration): humans use em dashes legitimately, so the
 // finding fires only on the AI saturation pattern — at least 8 dashes AND a density of one per
@@ -198,6 +204,22 @@ function lintContrast(filePath, content, findings) {
   }
 }
 
+function lintTargetSizes(filePath, content, findings) {
+  for (const target of readTargetSizes(content)) {
+    if (target.pixels >= TARGET_SIZE_MINIMUM_PX) continue;
+    findings.push(makeFinding('SMALL-TARGET', filePath, `${target.scheme} ${target.value}`,
+      `SMALL-TARGET ${filePath}:${target.line} — ${target.scheme} ${TARGET_SIZE_TOKEN} is ${target.value} (${target.pixels}px), below the ${TARGET_SIZE_MINIMUM_PX}×${TARGET_SIZE_MINIMUM_PX} CSS px target (WCAG 2.2 SC 2.5.8)`));
+  }
+}
+
+function lintOutlines(filePath, content, css, truth, findings) {
+  for (const declaration of findRemovedOutlines(css)) {
+    if (isIntentional(truth, filePath, declaration)) continue;
+    findings.push(makeFinding('OUTLINE-REMOVED', filePath, declaration,
+      `OUTLINE-REMOVED ${filePath}:${lineOf(content, declaration)} («${declaration}») — the focus outline is removed and no :focus-visible rule in this file draws a replacement; keyboard users lose the focus`));
+  }
+}
+
 function lintFile(filePath, truth, findings, { withProse }) {
   if (isSkipped(filePath) || !existsSync(filePath)) return;
   const content = readFileSync(filePath, 'utf8');
@@ -208,14 +230,17 @@ function lintFile(filePath, truth, findings, { withProse }) {
         `DUPLICATE-TOKEN ${filePath}:${lineOf(content, duplicate)} — custom property ${duplicate} is declared more than once; one token, one truth`));
     }
     lintContrast(filePath, content, findings);
+    lintTargetSizes(filePath, content, findings);
     return;
   }
   if (name === 'app.css') {
     lintAppCss(filePath, content, truth, findings);
+    lintOutlines(filePath, content, content, truth, findings);
     return;
   }
   if (name.endsWith('.html')) {
     lintHtml(filePath, content, truth, findings, { withProse });
+    lintOutlines(filePath, content, collectStyleContexts(content).join('\n'), truth, findings);
   }
 }
 

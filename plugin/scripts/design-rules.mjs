@@ -237,9 +237,9 @@ const isDarkSchemeBlock = (blockStack) => blockStack.length === 2
   && DARK_SCHEME_MEDIA.test(blockStack[0]) && blockStack[1] === LIGHT_SCHEME_SELECTOR;
 
 // Custom properties of the two colour schemes of a tokens.css: light is `:root` outside any
-// at-rule, dark is light overridden by `:root` inside `@media (prefers-color-scheme: dark)`.
-// Each scheme maps a property name to { value, line }; the last declaration of a block wins,
-// as in the cascade.
+// at-rule, dark is light overridden by `:root` inside `@media (prefers-color-scheme: dark)`,
+// and darkOverrides holds those overrides alone. Each map takes a property name to
+// { value, line }; the last declaration of a block wins, as in the cascade.
 export function parseColorSchemes(css) {
   const withoutComments = css.replace(/\/\*[\s\S]*?\*\//g, (comment) => comment.replace(/[^\n]/g, ' '));
   const light = new Map();
@@ -272,7 +272,7 @@ export function parseColorSchemes(css) {
     buffer = '';
     bufferStart = index + 1;
   }
-  return { light, dark: new Map([...light, ...darkOverrides]) };
+  return { light, darkOverrides, dark: new Map([...light, ...darkOverrides]) };
 }
 
 const VARIABLE_REFERENCE = /^var\(\s*(--[\w-]+)\s*\)$/;
@@ -352,4 +352,45 @@ export function checkContrastPairs(rolesByScheme) {
 
 export function describeContrastPair({ scheme, foreground, background, ratio, minimum }) {
   return `${scheme} color-${foreground} on color-${background}: ${formatContrastRatio(ratio)}:1 < ${minimum}:1`;
+}
+
+const CSS_COMMENT = /\/\*[\s\S]*?\*\//g;
+const OUTLINE_REMOVAL = /^outline\s*:\s*(?:none|0|0px)\s*(?:!important)?$/i;
+const FOCUS_VISIBLE_SELECTOR = /:focus-visible(?![\w-])/;
+
+// Distinct declarations that remove the outline, when no :focus-visible rule of the same CSS
+// can draw the focus back.
+export function findRemovedOutlines(css) {
+  const withoutComments = css.replace(CSS_COMMENT, ' ');
+  if (FOCUS_VISIBLE_SELECTOR.test(withoutComments)) return [];
+  const removals = withoutComments.split(/[;{}\n]/)
+    .map((declaration) => declaration.trim())
+    .filter((declaration) => OUTLINE_REMOVAL.test(declaration));
+  return [...new Set(removals)];
+}
+
+export const TARGET_SIZE_TOKEN = '--space-target';
+export const TARGET_SIZE_MINIMUM_PX = 24;
+const PIXELS_PER_REM = 16;
+const PIXEL_OR_REM_LENGTH = /^(\d+(?:\.\d+)?|\.\d+)(px|rem)$/i;
+
+function lengthInPixels(value) {
+  const length = value.match(PIXEL_OR_REM_LENGTH);
+  if (length === null) return null;
+  const amount = Number(length[1]);
+  return length[2].toLowerCase() === 'rem' ? amount * PIXELS_PER_REM : amount;
+}
+
+// The target-size token of each scheme that declares it with a px or rem length:
+// { scheme, value, line, pixels }. A value in any other form is left out.
+export function readTargetSizes(css) {
+  const schemes = parseColorSchemes(css);
+  const declarations = [
+    { scheme: 'light', declaration: schemes.light.get(TARGET_SIZE_TOKEN) },
+    { scheme: 'dark', declaration: schemes.darkOverrides.get(TARGET_SIZE_TOKEN) },
+  ];
+  return declarations
+    .filter(({ declaration }) => declaration !== undefined)
+    .map(({ scheme, declaration }) => ({ scheme, ...declaration, pixels: lengthInPixels(declaration.value) }))
+    .filter(({ pixels }) => pixels !== null);
 }
