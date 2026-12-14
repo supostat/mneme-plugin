@@ -43,5 +43,8 @@ notes of step 1; this recipe is the order, not a copy.
    `node scripts/prove-guard-mutations.mjs scripts/guard-mutations/<guard>-<section>.mjs`
    until every mutation is PROVEN.
 6. **Review.** The reviewer gets the diff, the checklist of what the check claims and probes of
-   the real module — never the recall bundle.
+   the real module — never the recall bundle. Inside `/mneme:dev` a reviewer is spawned only for
+   an agent-judged criterion of the phase (dev's REVIEW-SPAWN), so the spec gives the phase one
+   that names the checklist and the probes; a phase with executable criteria alone skips this
+   step without a trace. Outside a run, spawn the reviewer directly.
 7. **Tests.** `npm test`.
