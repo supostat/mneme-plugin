@@ -199,18 +199,25 @@ in this FIXED order:
    в «Открытые вопросы», не додумываешь; инструменты движка mneme не вызываешь; ничего не
    пишешь на диск».
 2. INPUT: the cluster object from the JSON, verbatim — `id`, `dirs`, `files`, `symbols`,
-   `edges_out`, `seams`, `draft` — and in UPDATE mode the stored section body as «предыдущая
-   версия» with the `changed_files` list; in `run` mode also the RUN-SPEC block, headed «спека
-   прогона <slug> — контекст, не факт: факт раздела берётся только из файлов кластера», with the
-   engine's degradation line verbatim in place of `<slug>` whenever the run's spec degraded.
+   `edges_out`, `seams`, `draft` — and, for DEPENDENCY-IDS in every mode, the ids of every
+   cluster of this pass and the lines of Step 0's `map_list { anchors: true }` answer, no lines
+   when the map is empty; in UPDATE mode also the stored section body as «предыдущая версия» with
+   the `changed_files` list; in `run` mode also the RUN-SPEC block, headed «спека прогона <slug> —
+   контекст, не факт: факт раздела берётся только из файлов кластера», with the engine's
+   degradation line verbatim in place of `<slug>` whenever the run's spec degraded.
 3. SHAPE — the etalon is the `domain-identity` skill of the boss plugin in STRUCTURE, never in
    text: the first line is the cluster's responsibility in ONE sentence (it becomes the section's
    line in `map_list`); then `## Сущности` (the classes and modules that matter, with paths),
    `## Инварианты` (what must always hold, with the predicate or validation that holds it),
    `## Точки входа` (controllers, routes, exported functions, jobs — the doors into the cluster),
-   `## Зависимости` (the other clusters by their ids, from `edges_out` and `seams`, with what is
-   taken from each), `## Открытые вопросы` (what the files do not answer). A heading with nothing
-   under it is omitted.
+   `## Зависимости` (what the cluster takes from other areas, by DEPENDENCY-IDS below),
+   `## Открытые вопросы` (what the files do not answer). A heading with nothing under it is
+   omitted. DEPENDENCY-IDS — a graph cluster's id is not a map section's id, so a dependency is
+   named by the id of the map section that covers the file taken — one of its anchors is that
+   file or a directory above it, read whole (ANCHOR-LIST over the Step 0 lines) — and by the id
+   of a cluster of this pass only where no section covers it; every bullet opens with that id
+   in a code span, then what is taken; a file that neither a section nor a cluster of this pass
+   covers goes to `## Открытые вопросы`.
 4. LIMITS: read a file only where its NAME does not carry its meaning; LSP (`incomingCalls`,
    `findReferences`) on at most 20 symbols, never on the whole cluster; the body is at most 3000
    code points with a non-empty first line; at most 24 terms of at most 32 code points each, no
@@ -234,7 +241,12 @@ The main agent VALIDATES the return before it is offered: `id` matches
 `^[a-z0-9][a-z0-9_-]{0,63}$`, body 1–3000 code points with a non-empty first line, terms ≤24 ×
 ≤32 without duplicates, anchors without a trailing slash. A draft outside the limits is re-spawned
 ONCE with the limit named; a second miss is reported as «черновик не уложился в лимит» and the
-cluster is skipped — never trimmed by hand into something nobody read.
+cluster is skipped — never trimmed by hand into something nobody read. DEPENDENCY-IDS is checked
+the same way: the first code span of every bullet under `## Зависимости` is a section id of the
+Step 0 lines or the id of a cluster of this pass. A draft naming any other id is re-spawned ONCE
+with the objection — the wrong id, and the section that covers the file taken or
+`## Открытые вопросы` when none does; a second miss is reported as
+«черновик не прошёл проверку зависимостей» and the cluster is skipped — never renamed by hand.
 
 ### Step 3: flows — drafted by the main agent, from the edges and the specs
 
@@ -292,7 +304,8 @@ When the last section has its digit:
 
 1. `mcp__plugin_mneme_memory__map_list {}` — pasted VERBATIM: that IS the map now.
 2. The counts: принято / переименовано / слито / отклонено / ждёт коммита, and the clusters
-   skipped as «принято ранее» or «черновик не уложился в лимит». In `run` mode one more line —
+   skipped as «принято ранее», «черновик не уложился в лимит» or
+   «черновик не прошёл проверку зависимостей». In `run` mode one more line —
    `спека прогона: <slug>`, or the engine's degradation line or non-answer verbatim.
 3. The RUN-COST line — the output of `--delta map-<project-slug> --label карта`, verbatim
    (`### RUN-COST`); empty output → no line. Under it, when any put answered
@@ -425,6 +438,11 @@ The graph's nodes are code files: a stored section touched only through a non-co
 (`package.json`, a workflow file) is named by dev's finale but selects no cluster here, so it is
 re-described only when a code file under it changes.
 
+DEPENDENCY-IDS reads the map as Step 0 found it: a cluster renamed or merged at Step 4 keeps its
+old id in a body accepted earlier in the same pass, and VALIDATE checks that a named id exists,
+not that its section really covers the file taken — that reading is judged by the user per
+section.
+
 ### Language
 
 Print user-facing text in Russian; keep engine/protocol tokens (`map_list`, `map_put`,
@@ -450,6 +468,10 @@ Print user-facing text in Russian; keep engine/protocol tokens (`map_list`, `map
 - FRESH-SPAWN — one describer per cluster, at most 4 at once, the fixed preamble order, no engine
   tools inside a spawn; a draft outside the engine limits (3000 code points, 24 terms of 32) is
   re-spawned once, then skipped — never hand-trimmed.
+- DEPENDENCY-IDS — `## Зависимости` names the map section that covers each file taken (ANCHOR-LIST
+  over the Step 0 lines), a cluster of this pass only where none does, every bullet opening with
+  that id in a code span; VALIDATE re-spawns a draft naming any other id once with the objection,
+  then skips it as «черновик не прошёл проверку зависимостей» — never renamed by hand.
 - RUN-SPEC — `run <run_id>` is an UPDATE plus the finished run's spec: `diary_facts` once, and
   anything but `status complete` stops the skill; then one `workflow_spec { run_id }`, its
   Knowledge and done-when into every spawn as the engine extracted them; a degradation or a

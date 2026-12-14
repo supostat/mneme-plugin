@@ -9,7 +9,7 @@
 // TEST, not the next live episode. The same argument covers every other fact a skill's text
 // states about itself — the finale class it claims, the bundle script it invokes, the tools it is
 // granted — and each of those facts is pinned by ONE map here, never by a second copy elsewhere.
-// Twenty-seven checks:
+// Twenty-eight checks:
 //
 //   (a) every non-dev skill declares its expected FINALE-CLASS token — and never both;
 //   (b) handoff finales (plan, fix, migrate) reference HANDOFF-DECISION and carry a closing
@@ -200,6 +200,15 @@
 //       grant them to it; (aa5) the HANDOFF-DECISION item excepts its batch menu; (aa6) Rules
 //       carry its bullet and the OUTPUT-GRAMMAR bullet excepts it; (aa7) the TERMINAL-HEAD
 //       paragraph of the templates carries the terminal head line of the staging-очередь render.
+//   (ab) DEPENDENCY-IDS — a map section names its dependencies by map section ids, never by graph
+//       cluster ids. (ab1) map's INPUT item hands every describer the ids of the pass's clusters
+//       and the Step 0 `map_list { anchors: true }` lines; (ab2) the SHAPE item names a
+//       dependency by the section that covers the file taken (ANCHOR-LIST), a cluster of the
+//       pass only where none does, opens every bullet with that id in a code span and sends an
+//       uncovered file to `## Открытые вопросы`; (ab3) the retired «the other clusters by their
+//       ids» is nowhere in map; (ab4) VALIDATE compares the first code span of every bullet with
+//       those ids and skips a second miss as «черновик не прошёл проверку зависимостей»; (ab5)
+//       the finale's counts name that skip; (ab6) Rules carry the `- DEPENDENCY-IDS` bullet.
 //
 // Dev tooling: lives at the repo ROOT, never inside plugin/ (same rule as the other check-*).
 //
@@ -1394,6 +1403,52 @@ if (!normalize(terminalHead ?? '').includes(TERMINAL_HEAD_LINE)) {
   failures.push(`dev: the TERMINAL-HEAD paragraph of the templates does not carry «${TERMINAL_HEAD_LINE}» — the terminal queue would open with the boundary's head`);
 }
 
+// (ab) the map's dependencies named by map section ids, a draft naming any other id kept from the menu
+const DEPENDENCY_IDS_INPUT = "the ids of every cluster of this pass and the lines of Step 0's `map_list { anchors: true }` answer";
+const DEPENDENCY_IDS_SHAPE_CLAUSES = [
+  {
+    anchor: 'named by the id of the map section that covers the file taken — one of its anchors is that file or a directory above it, read whole (ANCHOR-LIST over the Step 0 lines) — and by the id of a cluster of this pass only where no section covers it',
+    loss: "the describer would name a graph cluster's id where a map section's id belongs",
+  },
+  {
+    anchor: 'every bullet opens with that id in a code span',
+    loss: 'VALIDATE would find no id to compare in a bullet',
+  },
+  {
+    anchor: 'a file that neither a section nor a cluster of this pass covers goes to `## Открытые вопросы`',
+    loss: 'a dependency nobody can name would be written under `## Зависимости` with a made-up id',
+  },
+];
+const DEPENDENCY_IDS_VALIDATION = 'the first code span of every bullet under `## Зависимости` is a section id of the Step 0 lines or the id of a cluster of this pass';
+const DEPENDENCY_SKIP = 'черновик не прошёл проверку зависимостей';
+const RETIRED_DEPENDENCY_RULE = 'the other clusters by their ids';
+
+const mapStepTwo = sectionOf(mapText, /^### Step 2:/m) ?? '';
+if (!normalize(listItemOpenedBy(mapStepTwo, /^2\. INPUT:/m) ?? '').includes(DEPENDENCY_IDS_INPUT)) {
+  failures.push(`map: the spawn INPUT does not carry «${DEPENDENCY_IDS_INPUT}» — the describer could not tell a section's id from a cluster's`);
+}
+const mapShape = normalize(listItemOpenedBy(mapStepTwo, /^3\. SHAPE\b/m) ?? '');
+for (const { anchor, loss } of DEPENDENCY_IDS_SHAPE_CLAUSES.filter((clause) => !mapShape.includes(clause.anchor))) {
+  failures.push(`map: the SHAPE item does not say «${anchor}» — ${loss}; restore the DEPENDENCY-IDS clause in that item`);
+}
+if (normalize(mapText).includes(RETIRED_DEPENDENCY_RULE)) {
+  failures.push(`map: text still says «${RETIRED_DEPENDENCY_RULE}» — the retired rule makes describers name graph clusters; DEPENDENCY-IDS replaces it`);
+}
+const mapValidation = normalize(paragraphOpenedBy(mapStepTwo, /^The main agent VALIDATES\b/m) ?? '');
+if (!mapValidation.includes(DEPENDENCY_IDS_VALIDATION)) {
+  failures.push(`map: VALIDATE does not check that «${DEPENDENCY_IDS_VALIDATION}» — a cluster's id would reach the menu`);
+}
+if (!mapValidation.includes(DEPENDENCY_SKIP)) {
+  failures.push(`map: VALIDATE does not skip a second miss as «${DEPENDENCY_SKIP}» — a draft with a wrong id would be offered or renamed by hand`);
+}
+const mapFinaleCounts = normalize(listItemOpenedBy(sectionOf(mapText, /^### Step 5:/m) ?? '', /^2\. The counts:/m) ?? '');
+if (!mapFinaleCounts.includes(DEPENDENCY_SKIP)) {
+  failures.push(`map: the finale's counts do not name the clusters skipped as «${DEPENDENCY_SKIP}» — the skip would go unreported`);
+}
+if (!/^- DEPENDENCY-IDS\b/m.test(sectionOf(mapText, /^## Rules$/m) ?? '')) {
+  failures.push('map: no `- DEPENDENCY-IDS` bullet in Rules');
+}
+
 if (failures.length > 0) {
   console.error('Handoff-finale sync check FAILED:');
   for (const failure of failures) console.error(`  - ${failure}`);
@@ -1401,5 +1456,5 @@ if (failures.length > 0) {
 }
 
 console.log(
-  'Handoff-finale sync check passed: finale classes declared, handoff menus in place, staging grants curated, contract replicas aligned, no stale markers, MENU-CONTEXT replicas aligned and unweakened, SPEC-REVIEW-MENU replicas aligned with self-endorsement barred, invoked bundle scripts present, allowed-tools grants matching their contracts, the handoff phrase shared by design and plan, resume free of event-log markers, RESOLVE-INDEX replicas aligned and never retried, the map contract anchored where it is consumed, the model-invocable registry pinned to exactly the diary and prompt skills, the diary contract anchored in dev\'s terminal and the diary skill with its skill-candidate rule, and every command the skills name and hand over resolved to the bundle\'s own — real names, route templates shaped like their targets\' arguments, handoff lines byte-identical across finales, prompt\'s triggers and self-check labels, every entry named in setup\'s finale, and the spec line shapes replicated in plan and fix, each checked in its review step, with the dep-edge marks in the phase title, and plan\'s evidence rules — a tool\'s self-test cases derived from its rules one to one and compared in Step 6, a sufficiency claim backed by a run in Step 3 or marked unverified, and dev\'s harvest evidence rules — an artifact claiming only what its phase observed, one mutation per spec run named against the check it broke — with the lines read before an accept recommendation in the dev and diary curations, and the dedup judge\'s contract — its card forms quoted, the supersede chip ruled and stamped in four curations, setup\'s consent and adopt anchors, and the tools they need — and the map handoff: dev\'s complete-run finale offering `/mneme:map run <run_id>` only over touched sections, map\'s run form with the run\'s spec and its code-grounded invariants, prompt never composing it, the diff rule counting the working tree in both skills, the commit before the hand-over and the clusters waiting for it, a covered cluster re-described by its own section\'s diff — and plan\'s HEAD-LINT-RUN: lint criteria run against HEAD before the review menu under the third Bash carve-out, with their clauses, count and review line in place — and the map\'s anchors read in one call: dev\'s finale and plan\'s domain pick read no body, map reads whole only the section a cluster rewrites, and the anchor list is read whole-element in all three — and the run\'s spec taken from the engine: dev frames every phase with it and starts by slug, map and resume read it in one call, diary names it, and no skill computes the corpus path — and the control-states item of the etalon acceptance carried once by design\'s ETALON-ACCEPTANCE and once by plan\'s replica — and the last phase\'s notes curated on RUN COMPLETE: dev\'s TERMINAL-CURATION section with its clauses, named before MAP-HANDOFF in the terminal, granted the staging tools and notes_list, excepted in HANDOFF-DECISION and the OUTPUT-GRAMMAR rule, with its Rules bullet and the terminal head of the queue.',
+  'Handoff-finale sync check passed: finale classes declared, handoff menus in place, staging grants curated, contract replicas aligned, no stale markers, MENU-CONTEXT replicas aligned and unweakened, SPEC-REVIEW-MENU replicas aligned with self-endorsement barred, invoked bundle scripts present, allowed-tools grants matching their contracts, the handoff phrase shared by design and plan, resume free of event-log markers, RESOLVE-INDEX replicas aligned and never retried, the map contract anchored where it is consumed, the model-invocable registry pinned to exactly the diary and prompt skills, the diary contract anchored in dev\'s terminal and the diary skill with its skill-candidate rule, and every command the skills name and hand over resolved to the bundle\'s own — real names, route templates shaped like their targets\' arguments, handoff lines byte-identical across finales, prompt\'s triggers and self-check labels, every entry named in setup\'s finale, and the spec line shapes replicated in plan and fix, each checked in its review step, with the dep-edge marks in the phase title, and plan\'s evidence rules — a tool\'s self-test cases derived from its rules one to one and compared in Step 6, a sufficiency claim backed by a run in Step 3 or marked unverified, and dev\'s harvest evidence rules — an artifact claiming only what its phase observed, one mutation per spec run named against the check it broke — with the lines read before an accept recommendation in the dev and diary curations, and the dedup judge\'s contract — its card forms quoted, the supersede chip ruled and stamped in four curations, setup\'s consent and adopt anchors, and the tools they need — and the map handoff: dev\'s complete-run finale offering `/mneme:map run <run_id>` only over touched sections, map\'s run form with the run\'s spec and its code-grounded invariants, prompt never composing it, the diff rule counting the working tree in both skills, the commit before the hand-over and the clusters waiting for it, a covered cluster re-described by its own section\'s diff — and plan\'s HEAD-LINT-RUN: lint criteria run against HEAD before the review menu under the third Bash carve-out, with their clauses, count and review line in place — and the map\'s anchors read in one call: dev\'s finale and plan\'s domain pick read no body, map reads whole only the section a cluster rewrites, and the anchor list is read whole-element in all three — and the run\'s spec taken from the engine: dev frames every phase with it and starts by slug, map and resume read it in one call, diary names it, and no skill computes the corpus path — and the control-states item of the etalon acceptance carried once by design\'s ETALON-ACCEPTANCE and once by plan\'s replica — and the last phase\'s notes curated on RUN COMPLETE: dev\'s TERMINAL-CURATION section with its clauses, named before MAP-HANDOFF in the terminal, granted the staging tools and notes_list, excepted in HANDOFF-DECISION and the OUTPUT-GRAMMAR rule, with its Rules bullet and the terminal head of the queue — and the map\x27s dependencies named by map section ids: the describer handed the pass\x27s cluster ids and the Step 0 anchor lines, a section\x27s id by ANCHOR-LIST and a cluster\x27s only where no section covers the file, every bullet opening with its id, the retired cluster-id rule gone, VALIDATE skipping a second wrong id and the finale counting the skip, with its Rules bullet.',
 );
