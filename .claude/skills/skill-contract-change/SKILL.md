@@ -1,32 +1,46 @@
 ---
 name: skill-contract-change
-description: Change a contract of a mneme plugin skill — a rule in plugin/skills/*/SKILL.md and its replicas in sibling skills — or a check in scripts/check-skill-handoff.mjs, and prove by mutations that the guard goes red on the break. Use when a skill rule is added, reworded or moved, when a replica of a rule is touched, or when a check of check-skill-handoff is added or changed.
+description: Change a contract of a mneme plugin skill — a rule in plugin/skills/*/SKILL.md and its replicas in sibling skills — or any guard that reads a skill's text (scripts/check-skill-handoff.mjs, an end-to-end check such as scripts/check-map-handoff-flow.mjs), and prove by mutations that the guard goes red on the break. Use when a skill rule is added, reworded or moved, when a replica of a rule is touched, or when a check that reads skill text is added or changed.
 ---
 
 # skill-contract-change — a plugin skill's contract and its guard
 
 A contract change lands in the owner skill, its replicas and the guard, and is done only when
-mutations prove the guard goes red on the break. The guard's rules live in
-`scripts/check-skill-handoff.mjs` and in the notes of step 1; this recipe is the order, not a copy.
+mutations prove the guard goes red on the break. The guard is any script that reads a skill's
+text: `scripts/check-skill-handoff.mjs` first of all, and end-to-end checks such as
+`scripts/check-map-handoff-flow.mjs` as well. The guards' rules live in their code and in the
+notes of step 1; this recipe is the order, not a copy.
 
-1. **Recall.** `recall` the subject and make sure the answer carries ffe536ce (mutations with a
-   restore in finally), dfb6b186 and c68e8146 (a marker that also stands elsewhere keeps a flat
-   check green), a20a8c3b (a check scoped to its paragraph) and af2e3efc (a prose copy of a parser
-   is checked on probes of the real parser); recall any missing one by its words.
+1. **Notes.** Have at hand ffe536ce (mutations with a restore in finally), dfb6b186 and c68e8146
+   (a marker that also stands elsewhere keeps a flat check green), a20a8c3b (a check scoped to its
+   paragraph) and af2e3efc (a prose copy of a parser is checked on probes of the real parser).
+   Outside a run, `recall` the subject and recall any missing one by its words. Inside
+   `/mneme:dev` recall is forbidden: look for the ids in the phase's recall bundle; a missing one
+   is named by `/mneme:plan` in the spec's Knowledge, where recall is allowed.
 2. **Owner and replicas.** The rule is defined once, in the skill that owns it. A sibling skill
-   that needs it carries a self-sufficient replica, and every replica says the same thing. Before
-   changing a fact a skill states about itself — a grant, a finale class, a literal — grep
+   that needs it carries a self-sufficient replica, written from the sentences of the definition
+   and compared with it line by line before the spec. A summary of the rule inside a skill — a
+   step's item, a template field, a Rules line — repeats the definition's trigger word for word.
+   Before changing a fact a skill states about itself — a grant, a finale class, a literal — grep
    `scripts/` for the skill's name and that literal: every guard that pins it goes into the same
    phase's tasks, and a second guard pinning the same fact is a duplicate to remove, not to edit.
 3. **Check.** In `scripts/check-skill-handoff.mjs`: the check's letter in the header comment, the
    definition matched by a regex anchored at a line start, anchors scoped to their paragraph or to
    `sectionOf`, negative checks with word boundaries, a failure line that names the skill and the
-   repair.
-4. **Markers.** Every literal marker the check looks for stands once in the skill, or the check
-   reads it only inside its paragraph.
+   repair. List the clauses the rule rests on — its trigger, every prohibition, every condition of
+   a permission: each gets an anchor in the rule's paragraph and in every replica, proven by a
+   mutation, or is named as a limit in the spec.
+4. **Markers.** Every literal marker stands once in the area the check reads, inside its
+   paragraph too: `grep -c` it before the spec, and count every anchor again right after the text
+   is edited, before the mutation module. A check that compares after `normalize` keeps a marker
+   whole across a line break; one that compares raw text needs the marker whole on one line. A
+   Rules line opened like the item (`- NAME —`) is the item's twin: the check reads the item in
+   its section, and the mutation carries `within`. After re-wrapping lines, `grep -n '^NAME'` for
+   every name a check opens a paragraph with: no wrapped line may start with it.
 5. **Mutations.** `scripts/guard-mutations/<guard>-<section>.mjs` after the example
    `scripts/guard-mutations/check-skill-handoff-r4.mjs`, one mutation per break the check claims
-   to catch, then `node scripts/prove-guard-mutations.mjs scripts/guard-mutations/<guard>-<section>.mjs`
+   to catch, an end-to-end check that reads skill text included, then
+   `node scripts/prove-guard-mutations.mjs scripts/guard-mutations/<guard>-<section>.mjs`
    until every mutation is PROVEN.
 6. **Review.** The reviewer gets the diff, the checklist of what the check claims and probes of
    the real module — never the recall bundle.
