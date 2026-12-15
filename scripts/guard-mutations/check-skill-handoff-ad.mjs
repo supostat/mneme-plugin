@@ -1,7 +1,8 @@
 // Check (ad) of check-skill-handoff: a re-migration replaces the phase folder in one pass and stops
 // only for the runs that hold the spec. One mutation per clause of migrate's HOLDER-EXIT item, one
-// word changed in each replica, the happy path, the counts and saved-folder lines, the
-// workflow_abandon grant, the Rules bullets, the retired conflict markers and dev's slug advice.
+// word changed in each replica and plan's replica cut short of its last words, the happy path, the
+// counts and saved-folder lines, the workflow_abandon grant, the Rules bullets, the retired
+// conflict markers and dev's slug advice.
 
 const migrate = 'plugin/skills/migrate/SKILL.md';
 const plan = 'plugin/skills/plan/SKILL.md';
@@ -115,6 +116,13 @@ export const mutations = [
     find: '`2 — отменить прогон <id>`',
     replace: '`2 — отменить прогоны <id>`',
     expect: "plan: the HOLDER-EXIT item of ### Step 7 differs from migrate's Step 2 item",
+  },
+  {
+    label: 'plan: the HOLDER-EXIT replica is cut short of its last words',
+    file: plan,
+    find: '`workflow_abandon` carries none.',
+    replace: '`workflow_abandon`',
+    expect: "plan: the HOLDER-EXIT item of ### Step 7 differs from migrate's Step 2 item at «» where migrate says «carries none.»",
   },
   {
     label: "fix: the HOLDER-EXIT replica's return to the dry-run differs by one word",

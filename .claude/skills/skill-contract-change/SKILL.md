@@ -45,7 +45,10 @@ notes of step 1; this recipe is the order, not a copy.
    `scripts/guard-mutations/check-skill-handoff-r4.mjs`, one mutation per break the check claims
    to catch, an end-to-end check that reads skill text included, then
    `node scripts/prove-guard-mutations.mjs scripts/guard-mutations/<guard>-<section>.mjs`
-   until every mutation is PROVEN.
+   until every mutation is PROVEN. A check that compares a replica with its owner and names
+   where they differ gets two shapes of mutation: one changes a word, one cuts the replica short
+   of its last words, its `expect` naming the owner's missing words. No word change reaches the
+   branch where the replica is a prefix of the owner.
 6. **Review.** The reviewer gets the diff, the checklist of what the check claims and probes of
    the real module — never the recall bundle. Inside `/mneme:dev` a reviewer is spawned only for
    an agent-judged criterion of the phase (dev's REVIEW-SPAWN), so the spec gives the phase one
