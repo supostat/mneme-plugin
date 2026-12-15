@@ -24,6 +24,10 @@ notes of step 1; this recipe is the order, not a copy.
    Before changing a fact a skill states about itself — a grant, a finale class, a literal — grep
    `scripts/` for the skill's name and that literal: every guard that pins it goes into the same
    phase's tasks, and a second guard pinning the same fact is a duplicate to remove, not to edit.
+   A spec that inserts a sentence into a paragraph of a skill writes that paragraph out whole, as
+   it will read after the change, and before the review menu reads it for pronouns whose
+   antecedent the insertion moved («one», «it», «that»): «the rest of the paragraph unchanged»
+   hides them, and no mutation catches a sentence that reads two ways.
 3. **Check.** In `scripts/check-skill-handoff.mjs`: the check's letter in the header comment, the
    definition matched by a regex anchored at a line start, anchors scoped to their paragraph or to
    `sectionOf`, negative checks with word boundaries, a failure line that names the skill and the
