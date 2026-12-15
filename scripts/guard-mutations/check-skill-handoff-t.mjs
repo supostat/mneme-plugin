@@ -1,13 +1,17 @@
-// Check (t) of check-skill-handoff: dev's harvest evidence rules and the check before an accept
-// recommendation in the dev and diary curations, one mutation per rule of the check. The anchors
-// «states only what THIS phase observed» and «exactly one mutation» also stand in the HARVEST
-// EVIDENCE line of Rules, and VERIFY-BEFORE-ACCEPT stands in two skills, so the paragraph
-// mutations carry `within` — breaking an anchor in its rule must go red although its twin remains
-// elsewhere. Anchors that wrap in the skill text are broken by a fragment that stands on one line.
+// Check (t) of check-skill-handoff: dev's harvest evidence rules, the addresses its execute_step
+// branch takes for them, and the check before an accept recommendation in the dev and diary
+// curations, one mutation per rule of the check. The triggers of OBSERVED-CLAIMS,
+// HARVEST-ADDRESSES and ONE-MUTATION-PER-RUN also stand in the HARVEST EVIDENCE line of Rules, and
+// VERIFY-BEFORE-ACCEPT stands in two skills, so the paragraph mutations carry `within` — breaking
+// an anchor in its rule must go red although its twin remains elsewhere. Anchors that wrap in the
+// skill text are broken by a fragment that stands on one line. The «split into the next item»
+// mutations open a list item inside a rule: the paragraph still holds the clause, the rule's own
+// item does not, so they prove that (t1), (t2), (t3) and (t6) read the item.
 
 const dev = 'plugin/skills/dev/SKILL.md';
 const diary = 'plugin/skills/diary/SKILL.md';
 const observedClaims = /^- OBSERVED-CLAIMS\b/m;
+const harvestAddresses = /^- HARVEST-ADDRESSES\b/m;
 const oneMutation = /^- ONE-MUTATION-PER-RUN\b/m;
 const harvestEvidence = /^- HARVEST EVIDENCE\b/m;
 const verifyBeforeAccept = /^- VERIFY-BEFORE-ACCEPT\b/m;
@@ -84,6 +88,124 @@ export const mutations = [
     expect: 'dev: OBSERVED-CLAIMS does not say «a cause the phase did not observe stays out of the artifact»',
   },
   {
+    label: 'OBSERVED-CLAIMS lets the harvest skip re-reading the lines it cites (its twin stays in Rules)',
+    file: dev,
+    within: observedClaims,
+    find: 'Reads every `file:line` the artifacts cite',
+    replace: 'may Read the `file:line` the artifacts cite',
+    expect: 'dev: OBSERVED-CLAIMS does not say «Reads every `file:line` the artifacts cite»',
+  },
+  {
+    label: 'OBSERVED-CLAIMS lets a line be read before the last edit of its file',
+    file: dev,
+    within: observedClaims,
+    find: 'made after the last edit of its file',
+    replace: 'made at any point of the harvest',
+    expect: 'dev: OBSERVED-CLAIMS does not say «made after the last edit of its file»',
+  },
+  {
+    label: 'OBSERVED-CLAIMS lets the harvest go out before every Read has answered',
+    file: dev,
+    within: observedClaims,
+    find: 'once every Read has answered',
+    replace: 'together with the Reads',
+    expect: 'dev: OBSERVED-CLAIMS does not say «only once every Read has answered»',
+  },
+  {
+    label: 'OBSERVED-CLAIMS lets the Reads ride the batch of the harvest call',
+    file: dev,
+    within: observedClaims,
+    find: 'never in the same batch',
+    replace: 'even in the same batch',
+    expect: 'dev: OBSERVED-CLAIMS does not say «never in the same batch»',
+  },
+  {
+    label: 'OBSERVED-CLAIMS keeps a claim whose line moved and was not found again',
+    file: dev,
+    within: observedClaims,
+    find: 'or the claim leaves the artifact',
+    replace: 'or the claim keeps its old address',
+    expect: 'dev: OBSERVED-CLAIMS does not say «or the claim leaves the artifact»',
+  },
+  {
+    label: 'OBSERVED-CLAIMS lets the harvest run Bash and Grep',
+    file: dev,
+    within: observedClaims,
+    find: 'Grep are phase work only',
+    replace: 'Grep are allowed here',
+    expect: 'dev: OBSERVED-CLAIMS does not say «runs nothing (Bash and Grep are phase work only)»',
+  },
+  {
+    label: 'OBSERVED-CLAIMS stops sending the harvest to HARVEST-ADDRESSES for its addresses',
+    file: dev,
+    within: observedClaims,
+    find: 'come from HARVEST-ADDRESSES',
+    replace: 'come from memory',
+    expect: 'dev: OBSERVED-CLAIMS does not say «its addresses come from HARVEST-ADDRESSES»',
+  },
+  {
+    label: 'OBSERVED-CLAIMS: a clause split into the next list item no longer counts',
+    file: dev,
+    within: observedClaims,
+    find: 'artifact. The harvest runs nothing',
+    replace: 'artifact.\n- The harvest runs nothing',
+    expect: 'dev: OBSERVED-CLAIMS does not say «runs nothing (Bash and Grep are phase work only)»',
+  },
+  {
+    label: 'HARVEST-ADDRESSES loses its item name',
+    file: dev,
+    find: '- HARVEST-ADDRESSES —',
+    replace: '- HARVEST ADDRESSES —',
+    expect: 'dev: the execute_step branch has no `- HARVEST-ADDRESSES —` item',
+  },
+  {
+    label: 'HARVEST-ADDRESSES falls out of the execute_step branch behind a new heading',
+    file: dev,
+    find: '- HARVEST-ADDRESSES —',
+    replace: '### Phase addresses\n\n- HARVEST-ADDRESSES —',
+    expect: 'dev: the execute_step branch has no `- HARVEST-ADDRESSES —` item',
+  },
+  {
+    label: 'HARVEST-ADDRESSES stops being the last act of the phase work (its twin stays in Rules)',
+    file: dev,
+    within: harvestAddresses,
+    find: 'the last act of the phase work',
+    replace: 'one act of the phase work',
+    expect: 'dev: HARVEST-ADDRESSES does not say «the last act of the phase work»',
+  },
+  {
+    label: 'HARVEST-ADDRESSES lets the addresses be taken before the last edit',
+    file: dev,
+    within: harvestAddresses,
+    find: 'after its last edit',
+    replace: 'before its edits',
+    expect: 'dev: HARVEST-ADDRESSES does not say «after its last edit»',
+  },
+  {
+    label: 'HARVEST-ADDRESSES lets the addresses be taken after the step result',
+    file: dev,
+    within: harvestAddresses,
+    find: 'before the `step_result`',
+    replace: 'after the `step_result`',
+    expect: 'dev: HARVEST-ADDRESSES does not say «before the `step_result`»',
+  },
+  {
+    label: 'HARVEST-ADDRESSES leaves some cited lines without an address',
+    file: dev,
+    within: harvestAddresses,
+    find: '`grep -n` for every `file:line`',
+    replace: '`grep -n` for some `file:line`',
+    expect: 'dev: HARVEST-ADDRESSES does not say «is `grep -n` for every `file:line` a harvest artifact will cite»',
+  },
+  {
+    label: 'HARVEST-ADDRESSES: a clause split into the next list item no longer counts',
+    file: dev,
+    within: harvestAddresses,
+    find: 'after its last edit and',
+    replace: 'after its last edit.\n- And',
+    expect: 'dev: HARVEST-ADDRESSES does not say «before the `step_result`»',
+  },
+  {
     label: 'ONE-MUTATION-PER-RUN loses its bullet name',
     file: dev,
     find: '- ONE-MUTATION-PER-RUN —',
@@ -115,6 +237,14 @@ export const mutations = [
     expect: 'dev: ONE-MUTATION-PER-RUN does not say «A run with two mutations applied proves neither»',
   },
   {
+    label: 'ONE-MUTATION-PER-RUN: a clause split into the next list item no longer counts',
+    file: dev,
+    within: oneMutation,
+    find: '; the artifact names each pair',
+    replace: '.\n- The artifact names each pair',
+    expect: 'dev: ONE-MUTATION-PER-RUN does not say «which mutation broke which check»',
+  },
+  {
     label: 'the HARVEST EVIDENCE line of Rules loses its name',
     file: dev,
     find: '- HARVEST EVIDENCE —',
@@ -136,6 +266,30 @@ export const mutations = [
     find: 'exactly one mutation',
     replace: 'one mutation',
     expect: 'dev: the HARVEST EVIDENCE rule line does not repeat «exactly one mutation»',
+  },
+  {
+    label: 'the HARVEST EVIDENCE line stops repeating the re-read trigger of OBSERVED-CLAIMS',
+    file: dev,
+    within: harvestEvidence,
+    find: 'Reads every `file:line` the artifacts cite',
+    replace: 'may Read the `file:line` the artifacts cite',
+    expect: 'dev: the HARVEST EVIDENCE rule line does not repeat «Reads every `file:line` the artifacts cite»',
+  },
+  {
+    label: 'the HARVEST EVIDENCE line stops repeating the HARVEST-ADDRESSES trigger',
+    file: dev,
+    within: harvestEvidence,
+    find: 'the last act of the phase work',
+    replace: 'one act of the phase work',
+    expect: 'dev: the HARVEST EVIDENCE rule line does not repeat «the last act of the phase work»',
+  },
+  {
+    label: 'the HARVEST EVIDENCE line: a trigger split into the next list item no longer counts',
+    file: dev,
+    within: harvestEvidence,
+    find: '(HARVEST-ADDRESSES), and the harvest Reads',
+    replace: '(HARVEST-ADDRESSES).\n- The harvest Reads',
+    expect: 'dev: the HARVEST EVIDENCE rule line does not repeat «Reads every `file:line` the artifacts cite»',
   },
   {
     label: 'dev: VERIFY-BEFORE-ACCEPT loses its bullet name',

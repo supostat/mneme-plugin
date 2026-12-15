@@ -95,20 +95,31 @@
 //       (s2) and (s5) compare after normalize, as (w) does. Each rule closes a live hole: a
 //       self-test whose cases skipped four of its tool's rules, a fan that rejected an option on a
 //       reading of one function the real run then contradicted.
-//   (t) HARVEST EVIDENCE — dev's two harvest rules stand where they act and the check before an
-//       accept recommendation stands in both curations that stage notes of their own. (t1) the
-//       `- OBSERVED-CLAIMS` bullet inside the harvest branch: an artifact «states only what THIS
-//       phase observed», a line read or «the output of a command run in» execute_step, and «a cause
-//       the phase did not observe stays out of the artifact»; (t2) the `- ONE-MUTATION-PER-RUN`
-//       bullet there: «exactly one mutation» per spec run, the artifact naming «which mutation broke
-//       which check», «A run with two mutations applied proves neither»; (t3) the `- HARVEST
-//       EVIDENCE` line in Rules repeating both triggers; (t4) the `- VERIFY-BEFORE-ACCEPT` bullet in
-//       dev's BOUNDARY-CURATION and in diary's Curation contract, the two replicas sharing three
-//       anchors whitespace-normalized; (t5) the rule named in dev's Rules, diary's Permissions (the
-//       Read it needs) and diary's Rules. plan and fix carry no replica by design: plan's note is a
+//   (t) HARVEST EVIDENCE — dev's harvest rules stand where they act and the check before an
+//       accept recommendation stands in both curations that stage notes of their own; (t1), (t2),
+//       (t3) and (t6) each read their own list item, so a clause moved into the next item is lost.
+//       (t1) the `- OBSERVED-CLAIMS` bullet inside the harvest branch: an artifact «states only
+//       what THIS phase observed», a line read or «the output of a command run in» execute_step,
+//       and «a cause the phase did not observe stays out of the artifact»; the harvest «Reads every
+//       `file:line` the artifacts cite», each Read «made after the last edit of its file», sends
+//       the `workflow_step` «only once every Read has answered» and «never in the same batch», a
+//       moved line is found again «or the claim leaves the artifact», and the harvest «runs nothing
+//       (Bash and Grep are phase work only)»: «its addresses come from HARVEST-ADDRESSES»; (t2) the
+//       `- ONE-MUTATION-PER-RUN` bullet there: «exactly one mutation» per spec run, the artifact
+//       naming «which mutation broke which check», «A run with two mutations applied proves
+//       neither»; (t3) the `- HARVEST EVIDENCE` line in Rules repeating the triggers of
+//       OBSERVED-CLAIMS, HARVEST-ADDRESSES and ONE-MUTATION-PER-RUN; (t4) the
+//       `- VERIFY-BEFORE-ACCEPT` bullet in dev's BOUNDARY-CURATION and in diary's Curation contract,
+//       the two replicas sharing three anchors whitespace-normalized; (t5) the rule named in dev's
+//       Rules, diary's Permissions (the Read it needs) and diary's Rules; (t6) the
+//       `- HARVEST-ADDRESSES —` item of the execute_step branch: «the last act of the phase work»,
+//       «after its last edit» and «before the `step_result`», «is `grep -n` for every `file:line` a
+//       harvest artifact will cite». plan and fix carry no replica by design: plan's note is a
 //       choice already marked «не проверено», fix stages its diagnosis as is. Each rule closes a live
 //       hole: in corpus boss on 2026-11-03 curation rejected two harvest notes — one explained a test
-//       by a cause nobody read, one credited a failure to one of two mutations run together.
+//       by a cause nobody read, one credited a failure to one of two mutations run together; in this
+//       corpus, runs c3cb2cf4 and 8359e6ac, a harvest note cited a line one off its place, and in run
+//       221b3a1d the harvest took its addresses by grep.
 //   (u) JUDGE — the dedup judge's contract stands where the skills consume it. (u1) dev, diary,
 //       plan, fix and setup quote the three card forms the engine renders, and setup also the adopt
 //       report's `judge flags `; (u2) the `- JUDGE-SUPERSEDE` bullet in the curation of dev and
@@ -846,8 +857,9 @@ for (const limit of SUFFICIENCY_RUN_LIMITS.filter((literal) => !planPermissions.
   failures.push(`plan: Permissions lost «${limit}» — the second carve-out would let the SUFFICIENCY-RUN-RULE run go beyond reading; restore it in the carve-out`);
 }
 
-// (t) HARVEST EVIDENCE: an artifact claims only what its phase observed, a mutation proof runs one
-// mutation per spec run, and a curation recommends accept only on lines it read
+// (t) HARVEST EVIDENCE: an artifact claims only what its phase observed, on lines the harvest
+// re-read and the phase work addressed, a mutation proof runs one mutation per spec run, and a
+// curation recommends accept only on lines it read
 const devText = skillText('dev');
 const diaryText = skillText('diary');
 const OBSERVED_CLAIMS_START = /^- OBSERVED-CLAIMS\b/m;
@@ -855,6 +867,13 @@ const OBSERVED_CLAIMS_ANCHORS = [
   'states only what THIS phase observed',
   'the output of a command run in',
   'a cause the phase did not observe stays out of the artifact',
+  'Reads every `file:line` the artifacts cite',
+  'made after the last edit of its file',
+  'only once every Read has answered',
+  'never in the same batch',
+  'or the claim leaves the artifact',
+  'runs nothing (Bash and Grep are phase work only)',
+  'its addresses come from HARVEST-ADDRESSES',
 ];
 const ONE_MUTATION_START = /^- ONE-MUTATION-PER-RUN\b/m;
 const ONE_MUTATION_ANCHORS = [
@@ -863,7 +882,19 @@ const ONE_MUTATION_ANCHORS = [
   'A run with two mutations applied proves neither',
 ];
 const HARVEST_EVIDENCE_START = /^- HARVEST EVIDENCE\b/m;
-const HARVEST_EVIDENCE_TRIGGERS = ['states only what THIS phase observed', 'exactly one mutation'];
+const HARVEST_EVIDENCE_TRIGGERS = [
+  'states only what THIS phase observed',
+  'Reads every `file:line` the artifacts cite',
+  'the last act of the phase work',
+  'exactly one mutation',
+];
+const HARVEST_ADDRESSES_START = /^- HARVEST-ADDRESSES —/m;
+const HARVEST_ADDRESSES_ANCHORS = [
+  'the last act of the phase work',
+  'after its last edit',
+  'before the `step_result`',
+  'is `grep -n` for every `file:line` a harvest artifact will cite',
+];
 const VERIFY_BEFORE_ACCEPT = 'VERIFY-BEFORE-ACCEPT';
 const VERIFY_BEFORE_ACCEPT_START = /^- VERIFY-BEFORE-ACCEPT\b/m;
 const VERIFY_BEFORE_ACCEPT_ANCHORS = [
@@ -879,7 +910,7 @@ const devRules = sectionOf(devText, /^## Rules$/m) ?? '';
 
 // (t1)
 const harvestBranch = sectionOf(devText, /^### harvest branch$/m) ?? '';
-const observedClaims = paragraphOpenedBy(harvestBranch, OBSERVED_CLAIMS_START);
+const observedClaims = listItemOpenedBy(harvestBranch, OBSERVED_CLAIMS_START);
 if (observedClaims === null) {
   failures.push('dev: no OBSERVED-CLAIMS bullet in the harvest branch — an artifact could again explain a test by a cause nobody read');
 } else {
@@ -889,7 +920,7 @@ if (observedClaims === null) {
 }
 
 // (t2)
-const oneMutation = paragraphOpenedBy(harvestBranch, ONE_MUTATION_START);
+const oneMutation = listItemOpenedBy(harvestBranch, ONE_MUTATION_START);
 if (oneMutation === null) {
   failures.push('dev: no ONE-MUTATION-PER-RUN bullet in the harvest branch — a failure could again be credited to one of two mutations run together');
 } else {
@@ -899,7 +930,7 @@ if (oneMutation === null) {
 }
 
 // (t3)
-const harvestEvidence = paragraphOpenedBy(devRules, HARVEST_EVIDENCE_START);
+const harvestEvidence = listItemOpenedBy(devRules, HARVEST_EVIDENCE_START);
 if (harvestEvidence === null) {
   failures.push('dev: no HARVEST EVIDENCE line in Rules — the summary of the harvest evidence rules is gone');
 } else {
@@ -929,6 +960,16 @@ if (!(sectionOf(diaryText, /^## Permissions\b/m) ?? '').includes(VERIFY_BEFORE_A
 }
 if (!(sectionOf(diaryText, /^## Rules$/m) ?? '').includes(VERIFY_BEFORE_ACCEPT)) {
   failures.push('diary: Rules does not name VERIFY-BEFORE-ACCEPT — the finale summary lost the check before accept');
+}
+
+// (t6)
+const harvestAddresses = listItemOpenedBy(sectionOf(devText, /^### execute_step branch\b/m) ?? '', HARVEST_ADDRESSES_START);
+if (harvestAddresses === null) {
+  failures.push('dev: the execute_step branch has no `- HARVEST-ADDRESSES —` item — the harvest, which runs no Grep, would have no addresses for its claims; restore the item before Submit');
+} else {
+  for (const anchor of HARVEST_ADDRESSES_ANCHORS.filter((literal) => !normalize(harvestAddresses).includes(literal))) {
+    failures.push(`dev: HARVEST-ADDRESSES does not say «${anchor}» — restore the clause in its item`);
+  }
 }
 
 // (u) JUDGE: the card forms are quoted, the supersede chip is ruled and stamped, setup asks consent and never retires alone
@@ -2024,5 +2065,5 @@ if (failures.length > 0) {
 }
 
 console.log(
-  'Handoff-finale sync check passed: finale classes declared, handoff menus in place, staging grants curated, contract replicas aligned, no stale markers, MENU-CONTEXT replicas aligned and unweakened, SPEC-REVIEW-MENU replicas aligned with self-endorsement barred, invoked bundle scripts present, allowed-tools grants matching their contracts, the handoff phrase shared by design and plan, resume free of event-log markers, RESOLVE-INDEX replicas aligned and never retried, the map contract anchored where it is consumed, the model-invocable registry pinned to exactly the diary and prompt skills, the diary contract anchored in dev\'s terminal and the diary skill with its skill-candidate rule, and every command the skills name and hand over resolved to the bundle\'s own — real names, route templates shaped like their targets\' arguments, handoff lines byte-identical across finales, prompt\'s triggers and self-check labels, every entry named in setup\'s finale, and the spec line shapes replicated in plan and fix, each checked in its review step, with the dep-edge marks in the phase title, and plan\'s evidence rules — a tool\'s self-test cases derived from its rules one to one and compared in Step 6, a sufficiency claim backed by a run in Step 3 or marked unverified, and dev\'s harvest evidence rules — an artifact claiming only what its phase observed, one mutation per spec run named against the check it broke — with the lines read before an accept recommendation in the dev and diary curations, and the dedup judge\'s contract — its card forms quoted, the supersede chip ruled and stamped in four curations, setup\'s consent and adopt anchors, and the tools they need — and the map handoff: dev\'s complete-run finale offering `/mneme:map run <run_id>` only over touched sections, map\'s run form with the run\'s spec and its code-grounded invariants, prompt never composing it, the diff rule counting the working tree in both skills, the commit before the hand-over and the clusters waiting for it, a covered cluster re-described by its own section\'s diff — and plan\'s HEAD-LINT-RUN: lint criteria run against HEAD before the review menu under the third Bash carve-out, with their clauses, count and review line in place — and the map\'s anchors read in one call: dev\'s finale and plan\'s domain pick read no body, map reads whole only the section a cluster rewrites, and the anchor list is read whole-element in all three — and the run\'s spec taken from the engine: dev frames every phase with it and starts by slug, map and resume read it in one call, diary names it, and no skill computes the corpus path — and the control-states item of the etalon acceptance carried once by design\'s ETALON-ACCEPTANCE and once by plan\'s replica — and the last phase\'s notes curated on RUN COMPLETE: dev\'s TERMINAL-CURATION section with its clauses, named before MAP-HANDOFF in the terminal, granted the staging tools and notes_list, excepted in HANDOFF-DECISION and the OUTPUT-GRAMMAR rule, with its Rules bullet and the terminal head of the queue — and the map\x27s dependencies named by map section ids: the describer handed the pass\x27s cluster ids and the Step 0 anchor lines, a section\x27s id by ANCHOR-LIST and a cluster\x27s only where no section covers the file, every bullet opening with its id, the retired cluster-id rule gone, VALIDATE skipping a second wrong id and the finale counting the skip, with its Rules bullet — and a re-described map section keeping what it stored: the describer handed the stored anchors and terms and starting from them, a stored anchor leaving only with its path and the stored key files counted toward five, VALIDATE reading a stored anchor\x27s path, taking it for dead only when Read answers that the path does not exist — a directory\x27s EISDIR counted as a live path — and re-spawning a draft that lost a live one with the lost anchors named, a second loss skipped and never patched by hand, the finale counting the skip, with its Rules bullet leaving a stored anchor only with its path — and a re-migration replacing the phase folder in one pass: migrate\x27s HOLDER-EXIT item with its twelve clauses, carried word for word by plan and fix, the happy path applying a replacement too, the counts of the four actions create, identical, replace and drop and the saved-folder line in every finale, the workflow_abandon grant only in HOLDER-EXIT on the user\x27s digit for the one run its menu names, the retired conflict gone, and dev\x27s advice to run a migrated spec by its slug — and RUN ESCALATED triaged in the same response toward a new run of the same spec: dev\x27s ESCALATION-TRIAGE section with the red lines mapped to their commands, the three classes in their order, one chip per open criterion re-rendering the triage, no menu with nothing to choose, the new run\x27s one block after THE COMMIT, the spec found by the engine\x27s slug rule and the criterion run the way the gate spawns it and never as its verdict, named by the terminal, HANDOFF-DECISION, Permissions, MENU-CONTEXT, Output format and Rules, and a phase HEAD already satisfies submitted with no edits under fresh reviewers given its files whole.',
+  'Handoff-finale sync check passed: finale classes declared, handoff menus in place, staging grants curated, contract replicas aligned, no stale markers, MENU-CONTEXT replicas aligned and unweakened, SPEC-REVIEW-MENU replicas aligned with self-endorsement barred, invoked bundle scripts present, allowed-tools grants matching their contracts, the handoff phrase shared by design and plan, resume free of event-log markers, RESOLVE-INDEX replicas aligned and never retried, the map contract anchored where it is consumed, the model-invocable registry pinned to exactly the diary and prompt skills, the diary contract anchored in dev\'s terminal and the diary skill with its skill-candidate rule, and every command the skills name and hand over resolved to the bundle\'s own — real names, route templates shaped like their targets\' arguments, handoff lines byte-identical across finales, prompt\'s triggers and self-check labels, every entry named in setup\'s finale, and the spec line shapes replicated in plan and fix, each checked in its review step, with the dep-edge marks in the phase title, and plan\'s evidence rules — a tool\'s self-test cases derived from its rules one to one and compared in Step 6, a sufficiency claim backed by a run in Step 3 or marked unverified, and dev\'s harvest evidence rules — an artifact claiming only what its phase observed, every cited line re-read after its file\'s last edit and before the harvest is sent, its address taken by the last act of the phase work, one mutation per spec run named against the check it broke, each rule read in its own list item — with the lines read before an accept recommendation in the dev and diary curations, and the dedup judge\'s contract — its card forms quoted, the supersede chip ruled and stamped in four curations, setup\'s consent and adopt anchors, and the tools they need — and the map handoff: dev\'s complete-run finale offering `/mneme:map run <run_id>` only over touched sections, map\'s run form with the run\'s spec and its code-grounded invariants, prompt never composing it, the diff rule counting the working tree in both skills, the commit before the hand-over and the clusters waiting for it, a covered cluster re-described by its own section\'s diff — and plan\'s HEAD-LINT-RUN: lint criteria run against HEAD before the review menu under the third Bash carve-out, with their clauses, count and review line in place — and the map\'s anchors read in one call: dev\'s finale and plan\'s domain pick read no body, map reads whole only the section a cluster rewrites, and the anchor list is read whole-element in all three — and the run\'s spec taken from the engine: dev frames every phase with it and starts by slug, map and resume read it in one call, diary names it, and no skill computes the corpus path — and the control-states item of the etalon acceptance carried once by design\'s ETALON-ACCEPTANCE and once by plan\'s replica — and the last phase\'s notes curated on RUN COMPLETE: dev\'s TERMINAL-CURATION section with its clauses, named before MAP-HANDOFF in the terminal, granted the staging tools and notes_list, excepted in HANDOFF-DECISION and the OUTPUT-GRAMMAR rule, with its Rules bullet and the terminal head of the queue — and the map\x27s dependencies named by map section ids: the describer handed the pass\x27s cluster ids and the Step 0 anchor lines, a section\x27s id by ANCHOR-LIST and a cluster\x27s only where no section covers the file, every bullet opening with its id, the retired cluster-id rule gone, VALIDATE skipping a second wrong id and the finale counting the skip, with its Rules bullet — and a re-described map section keeping what it stored: the describer handed the stored anchors and terms and starting from them, a stored anchor leaving only with its path and the stored key files counted toward five, VALIDATE reading a stored anchor\x27s path, taking it for dead only when Read answers that the path does not exist — a directory\x27s EISDIR counted as a live path — and re-spawning a draft that lost a live one with the lost anchors named, a second loss skipped and never patched by hand, the finale counting the skip, with its Rules bullet leaving a stored anchor only with its path — and a re-migration replacing the phase folder in one pass: migrate\x27s HOLDER-EXIT item with its twelve clauses, carried word for word by plan and fix, the happy path applying a replacement too, the counts of the four actions create, identical, replace and drop and the saved-folder line in every finale, the workflow_abandon grant only in HOLDER-EXIT on the user\x27s digit for the one run its menu names, the retired conflict gone, and dev\x27s advice to run a migrated spec by its slug — and RUN ESCALATED triaged in the same response toward a new run of the same spec: dev\x27s ESCALATION-TRIAGE section with the red lines mapped to their commands, the three classes in their order, one chip per open criterion re-rendering the triage, no menu with nothing to choose, the new run\x27s one block after THE COMMIT, the spec found by the engine\x27s slug rule and the criterion run the way the gate spawns it and never as its verdict, named by the terminal, HANDOFF-DECISION, Permissions, MENU-CONTEXT, Output format and Rules, and a phase HEAD already satisfies submitted with no edits under fresh reviewers given its files whole.',
 );

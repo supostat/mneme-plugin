@@ -495,6 +495,11 @@ carries it, the frame comes from `workflow_spec { run_id }`, which is read-only 
 - Do the phase work by role + intent + tasks, reading ONLY from the directive payload. Read / Edit
   / Write / Bash / Grep are for DOING the work, NOT for re-fetching the instruction — never re-read
   a file to reconstruct the task.
+- HARVEST-ADDRESSES — the last act of the phase work, after its last edit and
+  before the `step_result`, is `grep -n` for every `file:line` a harvest artifact will cite:
+  the harvest runs no Bash and no Grep (OBSERVED-CLAIMS), so an address not taken here is
+  looked for by Read alone. Live episode: run 221b3a1d — the addresses were taken by
+  `grep -n` after `DIRECTIVE: harvest`, against that ban.
 - Submit `workflow_step { run_id, step_result: { phase_id, step_id, attempt, outcome: "success" | "failure" } }`
   — carry `run_id` and echo the three ids exactly. `step_result` and `harvest_artifacts` are
   MUTUALLY EXCLUSIVE.
@@ -587,10 +592,16 @@ appeal.
   (`file:line`) or the output of a command run in `execute_step`. Every cause it claims — why a
   test is built the way it is, how two parts of the code are linked, what turned a check red —
   carries that place; a cause the phase did not observe stays out of the artifact, never written
-  as a fact. Before writing, the harvest may Read the line a claim rests on; it runs nothing (Bash
-  and Grep are phase work only), so an output not seen during the work cannot be cited now. Live
-  episode: corpus boss, 2026-11-03 — a note explained a test's setup by «the shared Select is not
-  tied to the label» while the code showed the opposite, and curation rejected it.
+  as a fact. Before writing, the harvest Reads every `file:line` the artifacts cite, each Read
+  made after the last edit of its file, and sends the `workflow_step` that carries them only
+  once every Read has answered — never in the same batch, where an answer comes after the
+  harvest is sent. A cited line that no longer says what its claim says is found by Read near
+  its old address, or the claim leaves the artifact. The harvest runs nothing (Bash and
+  Grep are phase work only): its addresses come from HARVEST-ADDRESSES, and an output not seen
+  during the work cannot be cited now. Live episodes: corpus boss, 2026-11-03 — a note
+  explained a test's setup by «the shared Select is not tied to the label» while the code
+  showed the opposite, and curation rejected it; this corpus, runs c3cb2cf4 and 8359e6ac — a
+  note cited a line one off its place (`:627` for `:628`), and curation rejected it.
 - ONE-MUTATION-PER-RUN — when the phase proves a spec by mutating the code it covers (a change
   that must turn a check red), every spec run carries exactly one mutation and the code is
   restored before the next; the artifact names each pair — which mutation broke which check. A run
@@ -1209,9 +1220,12 @@ line is DATA of the block, not the menu header)
   refuses the call), and each evidence names the place of influence —
   «a declaration that cannot name a place is not a use»; `[]` — честный ответ, не провал.
 - HARVEST EVIDENCE — an artifact states only what THIS phase observed (a line read, a command's
-  output) and a cause the phase did not observe stays out of it (OBSERVED-CLAIMS); a spec proven
-  by mutations runs exactly one mutation per spec run, and the artifact names which mutation broke
-  which check (ONE-MUTATION-PER-RUN).
+  output) and a cause the phase did not observe stays out of it (OBSERVED-CLAIMS);
+  the last act of the phase work is `grep -n` for every address an artifact will cite
+  (HARVEST-ADDRESSES), and the harvest Reads every `file:line` the artifacts cite after the
+  last edit of its file, sending the `workflow_step` that carries them only once every Read
+  has answered; a spec proven by mutations runs exactly one mutation per spec run, and the
+  artifact names which mutation broke which check (ONE-MUTATION-PER-RUN).
 - SOFT-NONSTOP at intermediate boundaries: empty staging passes SILENTLY, non-empty STOPS the turn;
   movement only on the user's DIGIT, silence = pause. BOUNDARY-CURATION = DIGIT-CHOICE at ANY
   boundary stop: notes as a numbered list, ALL decisions by digit menus, exactly one option carries
