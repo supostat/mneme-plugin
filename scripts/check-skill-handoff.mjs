@@ -9,7 +9,7 @@
 // TEST, not the next live episode. The same argument covers every other fact a skill's text
 // states about itself — the finale class it claims, the bundle script it invokes, the tools it is
 // granted — and each of those facts is pinned by ONE map here, never by a second copy elsewhere.
-// Twenty-nine checks:
+// Thirty checks:
 //
 //   (a) every non-dev skill declares its expected FINALE-CLASS token — and never both;
 //   (b) handoff finales (plan, fix, migrate) reference HANDOFF-DECISION and carry a closing
@@ -221,6 +221,22 @@
 //       finale's counts name that skip; (ac5) the Read permission covers a stored anchor's path,
 //       to learn whether that path still exists; (ac6) Rules carry the `- STORED-ANCHORS` bullet,
 //       a stored anchor leaving only with its path.
+//   (ad) HOLDER-EXIT — a re-migration replaces the phase folder in one pass and stops only for
+//       the runs that hold the spec. (ad1) migrate's Step 2 item `- HOLDER-EXIT —` carries its
+//       twelve clauses: the trigger, the stop, the holders' block, one run per menu, the three
+//       chips with the fenced commands, the digit-only abandon of that one run, the fresh dry-run,
+//       the orphans as information and the single return to the dry-run; (ad2) plan's Step 7 and
+//       fix's FIX-AUTOMIGRATE carry that item equal to migrate's after normalize, the first
+//       differing words named; (ad3) migrate's Step 2, plan's Step 7 opening and fix's
+//       FIX-AUTOMIGRATE paragraph apply when the dry-run does not end on `apply would REFUSE`, a
+//       replacement included; (ad4) the four-action counts line stands in the three finale
+//       templates, migrate's Output format and dev's VERDICT, and the saved-folder line in the
+//       three templates; (ad5) the Permissions item of workflow_abandon in migrate, plan and fix
+//       grants it only in HOLDER-EXIT on the user's digit for the one run its menu names, and
+//       TOOL-TOKENS pins the grant; (ad6) their Rules bullets repeat the trigger; (ad7) no skill
+//       carries the retired conflict counts or «снести подпапку»; (ad8) dev's full-paths item of
+//       SLUG-RESOLVE says a migrated phase file carries no Knowledge, advises the slug and names
+//       `workflow-replaced/<slug>/<stamp>/`, and migrate's Готовые команды item prints the slug form.
 //
 // Dev tooling: lives at the repo ROOT, never inside plugin/ (same rule as the other check-*).
 //
@@ -409,9 +425,18 @@ const TOOL_TOKEN_EXPECTATIONS = [
     rule: 'exactly',
     tools: ['Read', 'Grep', 'mcp__plugin_mneme_memory__recall', 'mcp__plugin_mneme_memory__remember', 'mcp__plugin_mneme_memory__map_list'],
   },
-  { skill: 'plan', rule: 'carries', tools: ['mcp__plugin_mneme_memory__map_list', 'mcp__plugin_mneme_memory__notes_list'] },
+  {
+    skill: 'plan',
+    rule: 'carries',
+    tools: ['mcp__plugin_mneme_memory__map_list', 'mcp__plugin_mneme_memory__notes_list', 'mcp__plugin_mneme_memory__workflow_abandon'],
+  },
   { skill: 'dev', rule: 'carries', tools: ['mcp__plugin_mneme_memory__map_list', 'mcp__plugin_mneme_memory__workflow_spec'] },
-  { skill: 'fix', rule: 'carries', tools: ['mcp__plugin_mneme_memory__notes_list'] },
+  { skill: 'fix', rule: 'carries', tools: ['mcp__plugin_mneme_memory__notes_list', 'mcp__plugin_mneme_memory__workflow_abandon'] },
+  {
+    skill: 'migrate',
+    rule: 'exactly',
+    tools: ['Read', 'Bash', 'mcp__plugin_mneme_memory__workflow_migrate', 'mcp__plugin_mneme_memory__workflow_abandon'],
+  },
   {
     skill: 'setup',
     rule: 'carries',
@@ -1535,6 +1560,144 @@ if (storedAnchorsRule === null) {
   failures.push(`map: the \`- STORED-ANCHORS\` bullet in Rules does not say «${STORED_ANCHORS_RULE_WORD}» — the summary would contradict LIMITS and let a live directory anchor leave; repeat the LIMITS word in the bullet`);
 }
 
+// (ad) a re-migration replaces the phase folder in one pass and stops only for the runs that hold the spec
+const migrateText = skillText('migrate');
+const migrateStepTwo = sectionOf(migrateText, /^### Step 2\b/m) ?? '';
+const planStepSeven = sectionOf(planText, /^### Step 7\b/m) ?? '';
+const fixAutomigrate = sectionOf(fixText, /^### FIX-AUTOMIGRATE\b/m) ?? '';
+const HOLDER_EXIT_ITEM = /^- HOLDER-EXIT —/m;
+const fencedBlockAfter = (text, opening) => {
+  const start = text.search(opening);
+  if (start === -1) return null;
+  const fenceStart = text.indexOf('\n```', start);
+  const fenceEnd = fenceStart === -1 ? -1 : text.indexOf('\n```', fenceStart + 4);
+  return fenceEnd === -1 ? null : text.slice(fenceStart, fenceEnd);
+};
+const firstDifferenceOf = (replica, owner) => {
+  const replicaWords = normalize(replica).trim().split(' ');
+  const ownerWords = normalize(owner).trim().split(' ');
+  const index = replicaWords.findIndex((word, position) => word !== ownerWords[position]);
+  const position = index === -1 ? replicaWords.length : index;
+  return `«${replicaWords.slice(position, position + 6).join(' ')}» where migrate says «${ownerWords.slice(position, position + 6).join(' ')}»`;
+};
+
+const HOLDER_EXIT_CLAUSES = [
+  { anchor: 'the dry-run ends on `apply would REFUSE`', loss: 'the stop would have no trigger the engine prints' },
+  { anchor: 'STOP before the apply', loss: 'the apply would run into the refusal' },
+  { anchor: 'the block `Unfinished runs holding this spec:` verbatim', loss: 'the user would choose without seeing the holding runs' },
+  { anchor: 'a DECISION over the FIRST run of the block, one run per menu', loss: 'one digit could finish or abandon several runs' },
+  { anchor: '`1 — довести прогон <id> (ветка <b>): выдать команду`', loss: 'finishing the holding run would not be offered' },
+  {
+    anchor: 'prints `git checkout <b>`, `/mneme:dev` and `/mneme:migrate <путь>` as one fenced block',
+    loss: "the user would not get the commands that finish the run on its branch and migrate again",
+  },
+  { anchor: '`2 — отменить прогон <id>`', loss: 'abandoning the holding run would not be offered' },
+  { anchor: 'only on that digit and only for that run', loss: 'workflow_abandon could be called without the digit or on another run' },
+  { anchor: 'then the dry-run again', loss: 'the replacement would be applied without a fresh plan' },
+  { anchor: '`3 — отказаться от миграции` writes nothing more', loss: 'declining would not be offered, or would still write' },
+  { anchor: 'is information: it never stops the pass and gets no chip', loss: 'an orphan, which holds nothing, could stop the pass or be abandoned' },
+  { anchor: 'goes back to the dry-run once', loss: 'a refused apply would be retried blindly or not at all' },
+];
+const migrateHolderExit = listItemOpenedBy(migrateStepTwo, HOLDER_EXIT_ITEM);
+if (migrateHolderExit === null) {
+  failures.push('migrate: no `- HOLDER-EXIT —` item in Step 2 — a refused replacement would have no way out; restore the item in Step 2');
+} else {
+  for (const { anchor, loss } of HOLDER_EXIT_CLAUSES.filter((clause) => !normalize(migrateHolderExit).includes(clause.anchor))) {
+    failures.push(`migrate: the HOLDER-EXIT item of Step 2 does not say «${anchor}» — ${loss}; restore the clause in that item`);
+  }
+  const HOLDER_EXIT_REPLICAS = [
+    { name: 'plan', area: '### Step 7', section: planStepSeven },
+    { name: 'fix', area: '### FIX-AUTOMIGRATE', section: fixAutomigrate },
+  ];
+  for (const { name, area, section } of HOLDER_EXIT_REPLICAS) {
+    const replica = listItemOpenedBy(section, HOLDER_EXIT_ITEM);
+    if (replica === null) {
+      failures.push(`${name}: no \`- HOLDER-EXIT —\` item in ${area} — copy migrate's Step 2 item there byte for byte`);
+    } else if (normalize(replica).trim() !== normalize(migrateHolderExit).trim()) {
+      failures.push(`${name}: the HOLDER-EXIT item of ${area} differs from migrate's Step 2 item at ${firstDifferenceOf(replica, migrateHolderExit)} — copy migrate's item byte for byte`);
+    }
+  }
+}
+
+const HAPPY_PATH_CLAUSES = ['does not end on `apply would REFUSE`', 'a replacement included'];
+const HAPPY_PATH_AREAS = [
+  { name: 'migrate', area: 'the first item of Step 2', text: listItemOpenedBy(migrateStepTwo, /^- /m) },
+  { name: 'plan', area: 'the opening paragraph of Step 7', text: paragraphOpenedBy(planStepSeven, /^Immediately after the spec file is written\b/m) },
+  { name: 'fix', area: 'the FIX-AUTOMIGRATE paragraph', text: paragraphOpenedBy(fixAutomigrate, /^Immediately after the Write\b/m) },
+];
+for (const { name, area, text } of HAPPY_PATH_AREAS) {
+  for (const clause of HAPPY_PATH_CLAUSES.filter((anchor) => !normalize(text ?? '').includes(anchor))) {
+    failures.push(`${name}: ${area} does not say «${clause}» — a replacement would stop for a confirmation the engine no longer needs; restore the happy-path clause there`);
+  }
+}
+
+const COUNTS_TEMPLATE_LINE = 'create: <N> · identical: <M> · replace: <R> · drop: <D>';
+const COUNTS_LINE = 'create: N · identical: M · replace: R · drop: D';
+const SAVED_FOLDER_LINE = 'The previous folder is kept at <corpus>/workflow-replaced/';
+const FINALE_TEMPLATES = [
+  { name: 'migrate', area: 'the GRAPH-MAP template', text: fencedBlockAfter(migrateText, /^## GRAPH-MAP\b/m) },
+  { name: 'plan', area: 'the finale map template', text: fencedBlockAfter(planText, /^### The finale map \(Step 7\)/m) },
+  { name: 'fix', area: 'the Финал-карта template', text: fencedBlockAfter(fixText, /^\*\*Финал-карта\*\*/m) },
+];
+for (const { name, area, text } of FINALE_TEMPLATES) {
+  if (!(text ?? '').includes(COUNTS_TEMPLATE_LINE)) {
+    failures.push(`${name}: ${area} does not carry «${COUNTS_TEMPLATE_LINE}» — the four actions of the dry-run would not all be counted; restore the counts line`);
+  }
+  if (!(text ?? '').includes(SAVED_FOLDER_LINE)) {
+    failures.push(`${name}: ${area} does not carry «${SAVED_FOLDER_LINE}» — the finale would hide where the replaced folder went; restore the saved-folder line`);
+  }
+}
+const COUNTS_LINE_AREAS = [
+  { name: 'migrate', area: 'the Output format', text: sectionOf(migrateText, /^## Output format\b/m) },
+  { name: 'dev', area: 'the VERDICT item of OUTPUT-GRAMMAR', text: listItemOpenedBy(devText, /^- \*\*VERDICT\*\* —/m) },
+];
+for (const { name, area, text } of COUNTS_LINE_AREAS.filter((place) => !normalize(place.text ?? '').includes(COUNTS_LINE))) {
+  failures.push(`${name}: ${area} does not carry «${COUNTS_LINE}» — the counts line would differ between skills; restore it`);
+}
+
+const ABANDON_PERMISSION = "ONLY in HOLDER-EXIT, on the user's digit, for the one run its menu names";
+for (const [name, text] of [['migrate', migrateText], ['plan', planText], ['fix', fixText]]) {
+  const permission = listItemOpenedBy(sectionOf(text, /^## Permissions\b/m) ?? '', /^- `mcp__plugin_mneme_memory__workflow_abandon`:/m);
+  if (!normalize(permission ?? '').includes(ABANDON_PERMISSION)) {
+    failures.push(`${name}: the Permissions item of workflow_abandon does not say «${ABANDON_PERMISSION}» — a run could be abandoned without the user's digit; restore the item`);
+  }
+}
+
+const HOLDER_EXIT_RULE_WORD = 'ends on `apply would REFUSE`';
+const HOLDER_EXIT_RULES = [
+  { name: 'migrate', bullet: '- HOLDER-EXIT', text: migrateText, opening: HOLDER_EXIT_ITEM },
+  { name: 'plan', bullet: '- PLAN-AUTOMIGRATE FAIL-FAST', text: planText, opening: /^- PLAN-AUTOMIGRATE FAIL-FAST\b/m },
+  { name: 'fix', bullet: '- FIX-AUTOMIGRATE', text: fixText, opening: /^- FIX-AUTOMIGRATE\b/m },
+];
+for (const { name, bullet, text, opening } of HOLDER_EXIT_RULES) {
+  const rule = listItemOpenedBy(sectionOf(text, /^## Rules\b/m) ?? '', opening);
+  if (!normalize(rule ?? '').includes(HOLDER_EXIT_RULE_WORD)) {
+    failures.push(`${name}: the \`${bullet}\` bullet in Rules does not say «${HOLDER_EXIT_RULE_WORD}» — the summary would lose the HOLDER-EXIT trigger; repeat it in the bullet`);
+  }
+}
+
+const RETIRED_CONFLICT_MARKERS = [
+  { pattern: /conflict: <K>/iu, marker: 'conflict: <K>' },
+  { pattern: /\bconflict: K\b/iu, marker: 'conflict: K' },
+  { pattern: /снести подпапку/iu, marker: 'снести подпапку' },
+];
+for (const name of skillDirectories) {
+  for (const { marker } of RETIRED_CONFLICT_MARKERS.filter((retired) => retired.pattern.test(skillText(name)))) {
+    failures.push(`${name}: carries the retired «${marker}» — the engine no longer refuses a changed spec with conflict; drop it`);
+  }
+}
+
+const SLUG_ADVICE_CLAUSES = ['A migrated phase file carries no Knowledge', 'prefer the slug', 'workflow-replaced/<slug>/<stamp>/'];
+const fullPathsItem = normalize(listItemOpenedBy(sectionOf(devText, /^### SLUG-RESOLVE\b/m) ?? '', /^- \*\*full paths stay VALID\*\*/m) ?? '');
+for (const clause of SLUG_ADVICE_CLAUSES.filter((anchor) => !fullPathsItem.includes(anchor))) {
+  failures.push(`dev: the full-paths item of SLUG-RESOLVE does not say «${clause}» — a path run would look as good as a slug run; restore the slug advice`);
+}
+const READY_COMMANDS_SLUG = 'the map prints the slug form instead';
+const readyCommands = normalize(listItemOpenedBy(sectionOf(migrateText, /^## GRAPH-MAP\b/m) ?? '', /^- \*\*Готовые команды\*\*/m) ?? '');
+if (!readyCommands.includes(READY_COMMANDS_SLUG)) {
+  failures.push(`migrate: the Готовые команды item of GRAPH-MAP does not say «${READY_COMMANDS_SLUG}» — the map would copy the engine's path command, which carries no Knowledge; restore the slug-form clause in that item`);
+}
+
 if (failures.length > 0) {
   console.error('Handoff-finale sync check FAILED:');
   for (const failure of failures) console.error(`  - ${failure}`);
@@ -1542,5 +1705,5 @@ if (failures.length > 0) {
 }
 
 console.log(
-  'Handoff-finale sync check passed: finale classes declared, handoff menus in place, staging grants curated, contract replicas aligned, no stale markers, MENU-CONTEXT replicas aligned and unweakened, SPEC-REVIEW-MENU replicas aligned with self-endorsement barred, invoked bundle scripts present, allowed-tools grants matching their contracts, the handoff phrase shared by design and plan, resume free of event-log markers, RESOLVE-INDEX replicas aligned and never retried, the map contract anchored where it is consumed, the model-invocable registry pinned to exactly the diary and prompt skills, the diary contract anchored in dev\'s terminal and the diary skill with its skill-candidate rule, and every command the skills name and hand over resolved to the bundle\'s own — real names, route templates shaped like their targets\' arguments, handoff lines byte-identical across finales, prompt\'s triggers and self-check labels, every entry named in setup\'s finale, and the spec line shapes replicated in plan and fix, each checked in its review step, with the dep-edge marks in the phase title, and plan\'s evidence rules — a tool\'s self-test cases derived from its rules one to one and compared in Step 6, a sufficiency claim backed by a run in Step 3 or marked unverified, and dev\'s harvest evidence rules — an artifact claiming only what its phase observed, one mutation per spec run named against the check it broke — with the lines read before an accept recommendation in the dev and diary curations, and the dedup judge\'s contract — its card forms quoted, the supersede chip ruled and stamped in four curations, setup\'s consent and adopt anchors, and the tools they need — and the map handoff: dev\'s complete-run finale offering `/mneme:map run <run_id>` only over touched sections, map\'s run form with the run\'s spec and its code-grounded invariants, prompt never composing it, the diff rule counting the working tree in both skills, the commit before the hand-over and the clusters waiting for it, a covered cluster re-described by its own section\'s diff — and plan\'s HEAD-LINT-RUN: lint criteria run against HEAD before the review menu under the third Bash carve-out, with their clauses, count and review line in place — and the map\'s anchors read in one call: dev\'s finale and plan\'s domain pick read no body, map reads whole only the section a cluster rewrites, and the anchor list is read whole-element in all three — and the run\'s spec taken from the engine: dev frames every phase with it and starts by slug, map and resume read it in one call, diary names it, and no skill computes the corpus path — and the control-states item of the etalon acceptance carried once by design\'s ETALON-ACCEPTANCE and once by plan\'s replica — and the last phase\'s notes curated on RUN COMPLETE: dev\'s TERMINAL-CURATION section with its clauses, named before MAP-HANDOFF in the terminal, granted the staging tools and notes_list, excepted in HANDOFF-DECISION and the OUTPUT-GRAMMAR rule, with its Rules bullet and the terminal head of the queue — and the map\x27s dependencies named by map section ids: the describer handed the pass\x27s cluster ids and the Step 0 anchor lines, a section\x27s id by ANCHOR-LIST and a cluster\x27s only where no section covers the file, every bullet opening with its id, the retired cluster-id rule gone, VALIDATE skipping a second wrong id and the finale counting the skip, with its Rules bullet — and a re-described map section keeping what it stored: the describer handed the stored anchors and terms and starting from them, a stored anchor leaving only with its path and the stored key files counted toward five, VALIDATE reading a stored anchor\x27s path, taking it for dead only when Read answers that the path does not exist — a directory\x27s EISDIR counted as a live path — and re-spawning a draft that lost a live one with the lost anchors named, a second loss skipped and never patched by hand, the finale counting the skip, with its Rules bullet leaving a stored anchor only with its path.',
+  'Handoff-finale sync check passed: finale classes declared, handoff menus in place, staging grants curated, contract replicas aligned, no stale markers, MENU-CONTEXT replicas aligned and unweakened, SPEC-REVIEW-MENU replicas aligned with self-endorsement barred, invoked bundle scripts present, allowed-tools grants matching their contracts, the handoff phrase shared by design and plan, resume free of event-log markers, RESOLVE-INDEX replicas aligned and never retried, the map contract anchored where it is consumed, the model-invocable registry pinned to exactly the diary and prompt skills, the diary contract anchored in dev\'s terminal and the diary skill with its skill-candidate rule, and every command the skills name and hand over resolved to the bundle\'s own — real names, route templates shaped like their targets\' arguments, handoff lines byte-identical across finales, prompt\'s triggers and self-check labels, every entry named in setup\'s finale, and the spec line shapes replicated in plan and fix, each checked in its review step, with the dep-edge marks in the phase title, and plan\'s evidence rules — a tool\'s self-test cases derived from its rules one to one and compared in Step 6, a sufficiency claim backed by a run in Step 3 or marked unverified, and dev\'s harvest evidence rules — an artifact claiming only what its phase observed, one mutation per spec run named against the check it broke — with the lines read before an accept recommendation in the dev and diary curations, and the dedup judge\'s contract — its card forms quoted, the supersede chip ruled and stamped in four curations, setup\'s consent and adopt anchors, and the tools they need — and the map handoff: dev\'s complete-run finale offering `/mneme:map run <run_id>` only over touched sections, map\'s run form with the run\'s spec and its code-grounded invariants, prompt never composing it, the diff rule counting the working tree in both skills, the commit before the hand-over and the clusters waiting for it, a covered cluster re-described by its own section\'s diff — and plan\'s HEAD-LINT-RUN: lint criteria run against HEAD before the review menu under the third Bash carve-out, with their clauses, count and review line in place — and the map\'s anchors read in one call: dev\'s finale and plan\'s domain pick read no body, map reads whole only the section a cluster rewrites, and the anchor list is read whole-element in all three — and the run\'s spec taken from the engine: dev frames every phase with it and starts by slug, map and resume read it in one call, diary names it, and no skill computes the corpus path — and the control-states item of the etalon acceptance carried once by design\'s ETALON-ACCEPTANCE and once by plan\'s replica — and the last phase\'s notes curated on RUN COMPLETE: dev\'s TERMINAL-CURATION section with its clauses, named before MAP-HANDOFF in the terminal, granted the staging tools and notes_list, excepted in HANDOFF-DECISION and the OUTPUT-GRAMMAR rule, with its Rules bullet and the terminal head of the queue — and the map\x27s dependencies named by map section ids: the describer handed the pass\x27s cluster ids and the Step 0 anchor lines, a section\x27s id by ANCHOR-LIST and a cluster\x27s only where no section covers the file, every bullet opening with its id, the retired cluster-id rule gone, VALIDATE skipping a second wrong id and the finale counting the skip, with its Rules bullet — and a re-described map section keeping what it stored: the describer handed the stored anchors and terms and starting from them, a stored anchor leaving only with its path and the stored key files counted toward five, VALIDATE reading a stored anchor\x27s path, taking it for dead only when Read answers that the path does not exist — a directory\x27s EISDIR counted as a live path — and re-spawning a draft that lost a live one with the lost anchors named, a second loss skipped and never patched by hand, the finale counting the skip, with its Rules bullet leaving a stored anchor only with its path — and a re-migration replacing the phase folder in one pass: migrate\x27s HOLDER-EXIT item with its twelve clauses, carried word for word by plan and fix, the happy path applying a replacement too, the counts of the four actions create, identical, replace and drop and the saved-folder line in every finale, the workflow_abandon grant only in HOLDER-EXIT on the user\x27s digit for the one run its menu names, the retired conflict gone, and dev\x27s advice to run a migrated spec by its slug.',
 );
