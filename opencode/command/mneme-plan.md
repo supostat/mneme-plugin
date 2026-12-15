@@ -65,6 +65,8 @@ task.
 - `mneme_workflow_migrate`: YES, but ONLY in Step 7 (PLAN-AUTOMIGRATE), AFTER
   the Step 6 approval and Write — never on a draft. The TOOL writes the phase files; the skill
   itself writes nothing outside the approved spec (and its Step 7 format repairs).
+- `mneme_workflow_abandon`: ONLY in HOLDER-EXIT, on the user's digit, for the
+  one run its menu names — never on another run of the block, never on an orphan.
 - `mneme_remember`: YES, but ONLY in Step 8 to STAGE the choice decision AFTER
   the Step 6 approval and Write — it QUEUES a note for review, it never publishes. `remember`
   before approval is FORBIDDEN.
@@ -280,18 +282,37 @@ digit-answered. Writing the file before the digit, or continuing without it, is 
 ### Step 7: PLAN-AUTOMIGRATE — migrate the approved spec, end at the map
 
 Immediately after the spec file is written, call
-`mneme_workflow_migrate { spec_path }` (dry-run), then `apply: true` when clean
-— the same validate → apply-if-clean single pass as `/mneme-migrate`. This is the fail-fast point of
-the pipeline: plan learns HERE, in the hot context where the spec was just authored, whether it is
-runnable — not days later when someone tries to migrate it.
+`mneme_workflow_migrate { spec_path }` (dry-run), then `apply: true` when the
+dry-run does not end on `apply would REFUSE` — the same validate → apply-if-clean single pass as
+`/mneme-migrate`, a replacement included: the dry-run lists `create`, `identical`, `replace` and
+`drop`, one `replace` or `drop` moves the old folder to `workflow-replaced/<slug>/<stamp>/`, and the
+engine's line `Replacing workflow/<slug>/: …` is shown verbatim. An edit of the spec's Knowledge
+alone leaves every phase `identical`: Knowledge lives in the spec's archive, not in the phase
+files. The HOLDER-EXIT item below is `/mneme-migrate` Step 2's, byte for byte: a skill sees no
+other skill at run time. This is the fail-fast point of the pipeline: plan learns HERE, in the hot
+context where the spec was just authored, whether it is runnable — not days later when someone
+tries to migrate it.
 
 - FORMAT error (unparseable Gameplan, malformed done-when block): FIX THE SPEC YOURSELF and re-run
   the migration, repeating until it applies. This is the one sanctioned re-Write — repairing the
   FORM of the file the user already approved, never its MEANING. A meaning-level problem (a fix
   that would change decisions the user approved) goes back to the user — that is a Step 6 matter,
   not a format repair.
-- CONFLICT (a target phase file diverged from an earlier migration): stop and surface it exactly as
-  `/mneme-migrate` does — name the divergence, offer the numbered ways out, never force.
+- HOLDER-EXIT — the dry-run ends on `apply would REFUSE`: unfinished runs hold the spec, and the
+  replacement waits for them. STOP before the apply, show the block
+  `Unfinished runs holding this spec:` verbatim and close with a DECISION over the FIRST run of
+  the block, one run per menu.
+  `1 — довести прогон <id> (ветка <b>): выдать команду` prints `git checkout <b>`, `/mneme-dev`
+  and `/mneme-migrate <путь>` as one fenced block, the last to run after that run's terminal,
+  and stops.
+  `2 — отменить прогон <id>` calls
+  `workflow_abandon { run_id: <id>, reason: "re-migration of <spec-slug>" }` only on that digit
+  and only for that run, relays its answer verbatim, then the dry-run again.
+  `3 — отказаться от миграции` writes nothing more.
+  The block `Orphaned runs (branch gone, not holding):` is information: it never stops the pass
+  and gets no chip. An apply refused for holders (`refusing to replace …`) or for a folder that
+  changed since the dry-run (`plan again`) goes back to the dry-run once. No menu payload rides
+  this choice: `workflow_abandon` carries none.
 
 On success, the finale: render the graph map per the shared GRAPH-MAP convention (defined ONCE, in
 the `mneme-migrate` skill — phase ids in deps order, criteria kinds, boundary candidates, ready
@@ -561,9 +582,10 @@ this menu for coverage is FORBIDDEN — it would make agreement count a decision
 
 ### The finale map (Step 7) — финал-карта (FINALE-CLASS-HANDOFF)
 
-VERDICT (migrate's counts + apply confirmation, verbatim) + the GRAPH-MAP per the shared
-convention (defined in the `mneme-migrate` skill — never re-drawn differently here) + the staged
-note rendered WHOLE as a numbered queue + the closing HANDOFF-DECISION menu (dev's
+VERDICT (migrate's counts + apply confirmation and, after a replacement, the engine's
+`The previous folder is kept at …` line, verbatim) + the GRAPH-MAP per the shared convention
+(defined in the `mneme-migrate` skill — never re-drawn differently here) + the staged note rendered
+WHOLE as a numbered queue + the closing HANDOFF-DECISION menu (dev's
 `## OUTPUT-GRAMMAR`, layer 2): this turn just CREATED unlaunched phases and a queued note, so the
 message MUST close with the menu — a prose list of next commands, or naming `staging_list` /
 `staging_resolve` to the user, is a VIOLATION. Menu composition (2-4 items): early boundary = the
@@ -575,8 +597,9 @@ the skill resolves the note itself and prints the chosen ready command as a fenc
 user runs it. Literal shape:
 
 ```
-create: <N> · identical: <M> · conflict: <K>
+create: <N> · identical: <M> · replace: <R> · drop: <D>
 Спека записана: docs/<SPEC-…>.md · фазовых файлов применено: <W>
+The previous folder is kept at <corpus>/workflow-replaced/<spec-slug>/<stamp>.
 
 <GRAPH-MAP по конвенции mneme-migrate — таблица фаз, кандидаты границ, готовые /mneme-dev команды,
 каждая с хвостом domains <a,b>, когда домены выбраны в Step 2>
@@ -711,9 +734,10 @@ of the existing specs in that directory.
 - JUDGE-SUPERSEDE — the fourth chip of the finale exists only on the card's
   `recommends supersede of <id>` and is recommended only after both bodies were read.
 - PLAN-AUTOMIGRATE FAIL-FAST — Step 7 drives `workflow_migrate` validate → apply-if-clean in one
-  pass; a FORMAT error is fixed by the skill itself in the hot context (re-Write + re-migrate,
-  meaning untouched), a MEANING-level fix goes back to the user; the finale is the GRAPH-MAP
-  (shared convention, defined in the `mneme-migrate` skill) plus a ready dev command.
+  pass, a replacement included; a FORMAT error is fixed by the skill itself in the hot context
+  (re-Write + re-migrate, meaning untouched), a MEANING-level fix goes back to the user; a dry-run
+  that ends on `apply would REFUSE` stops at HOLDER-EXIT; the finale is the GRAPH-MAP (shared
+  convention, defined in the `mneme-migrate` skill) plus a ready dev command.
 - SPEC-LINE-SHAPES — every line of the draft's Knowledge and Gameplan takes one of the forms the
   engine's spec parser accepts (Output format); Step 6 checks the draft against them before the
   menu, and Step 7's format repair stays the safety net, never the plan.

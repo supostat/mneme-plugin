@@ -51,6 +51,8 @@ question), then proceed. Never invent a bug.
   `docs/FIX-<slug>.md`, only after the Step 5 approval. Any other Write is a VIOLATION.
 - `mneme_workflow_migrate`: YES, but ONLY in `### FIX-AUTOMIGRATE`, AFTER the
   approved spec is written — never on a draft.
+- `mneme_workflow_abandon`: ONLY in HOLDER-EXIT, on the user's digit, for the
+  one run its menu names — never on another run of the block, never on an orphan.
 - `mneme_remember`: YES, but ONLY inside `### FIX-NOREPRO-EXIT` exit `3` —
   staging the diagnosis-as-is (type `bugfix`). It QUEUES for human review, never publishes.
   `remember` anywhere else is a VIOLATION.
@@ -161,12 +163,31 @@ that digit, or closing the stop with prose instead of the menu, is a VIOLATION =
 ### FIX-AUTOMIGRATE — migrate the approved spec, end at the map
 
 Immediately after the Write, drive `workflow_migrate { spec_path }` (dry-run) → `apply: true` when
-clean — the same fail-fast single pass as plan's finale. A FORMAT error (unparseable Gameplan,
+the dry-run does not end on `apply would REFUSE` — the same fail-fast single pass as plan's finale,
+a replacement included: the dry-run lists `create`, `identical`, `replace` and `drop`, one
+`replace` or `drop` moves the old folder to `workflow-replaced/<slug>/<stamp>/`, and the engine's
+line `Replacing workflow/<slug>/: …` is shown verbatim. A FORMAT error (unparseable Gameplan,
 malformed done-when): fix the FILE's form yourself and re-run — never its approved meaning; a
-meaning-level problem goes back to the user. A CONFLICT: stop and surface it exactly as
-`/mneme-migrate` does. On success render the finale map (template below) with the ready
-`/mneme-dev fix-<slug>` command — and NEVER run it: the fix phase, its gate, and its
-`resolved_error` harvest belong to dev.
+meaning-level problem goes back to the user. The HOLDER-EXIT item below is `/mneme-migrate`
+Step 2's, byte for byte: a skill sees no other skill at run time. On success render the finale map
+(template below) with the ready `/mneme-dev fix-<slug>` command — and NEVER run it: the fix phase,
+its gate, and its `resolved_error` harvest belong to dev.
+
+- HOLDER-EXIT — the dry-run ends on `apply would REFUSE`: unfinished runs hold the spec, and the
+  replacement waits for them. STOP before the apply, show the block
+  `Unfinished runs holding this spec:` verbatim and close with a DECISION over the FIRST run of
+  the block, one run per menu.
+  `1 — довести прогон <id> (ветка <b>): выдать команду` prints `git checkout <b>`, `/mneme-dev`
+  and `/mneme-migrate <путь>` as one fenced block, the last to run after that run's terminal,
+  and stops.
+  `2 — отменить прогон <id>` calls
+  `workflow_abandon { run_id: <id>, reason: "re-migration of <spec-slug>" }` only on that digit
+  and only for that run, relays its answer verbatim, then the dry-run again.
+  `3 — отказаться от миграции` writes nothing more.
+  The block `Orphaned runs (branch gone, not holding):` is information: it never stops the pass
+  and gets no chip. An apply refused for holders (`refusing to replace …`) or for a folder that
+  changed since the dry-run (`plan again`) goes back to the dry-run once. No menu payload rides
+  this choice: `workflow_abandon` carries none.
 
 ### FIX-NOREPRO-EXIT — the honest exits when the bug will not reproduce (VIOLATION = ABORT)
 
@@ -228,17 +249,19 @@ DATA (hypotheses with evidence) + DECISION:
 `3 — не воспроизводится / другое`
 ```
 
-**Финал-карта** — the FIX-AUTOMIGRATE render (FINALE-CLASS-HANDOFF): VERDICT (migrate counts) +
-GRAPH-MAP per the `mneme-migrate` convention + the ready command + the closing HANDOFF-DECISION
-menu (dev's `## OUTPUT-GRAMMAR`, layer 2): the turn just created an unlaunched phase, so the
-message closes with the menu — a prose list of next commands is a VIOLATION. Launch is ALWAYS
-manual (`/mneme-dev` carries `disable-model-invocation` — the agent cannot invoke it even on an
-explicit digit): a digit only makes the skill re-print the READY command as a fenced block; the
-user runs it. A one-phase graph has no boundary candidates, so the menu is the minimal pair:
+**Финал-карта** — the FIX-AUTOMIGRATE render (FINALE-CLASS-HANDOFF): VERDICT (migrate counts and,
+after a replacement, the engine's `The previous folder is kept at …` line, verbatim) + GRAPH-MAP
+per the `mneme-migrate` convention + the ready command + the closing HANDOFF-DECISION menu (dev's
+`## OUTPUT-GRAMMAR`, layer 2): the turn just created an unlaunched phase, so the message closes
+with the menu — a prose list of next commands is a VIOLATION. Launch is ALWAYS manual
+(`/mneme-dev` carries `disable-model-invocation` — the agent cannot invoke it even on an explicit
+digit): a digit only makes the skill re-print the READY command as a fenced block; the user runs
+it. A one-phase graph has no boundary candidates, so the menu is the minimal pair:
 
 ```
-create: <N> · identical: <M> · conflict: <K>
+create: <N> · identical: <M> · replace: <R> · drop: <D>
 Спека записана: docs/FIX-<slug>.md · фазовых файлов применено: <W>
+The previous folder is kept at <corpus>/workflow-replaced/fix-<slug>/<stamp>.
 
 | Фаза | deps | done-when |
 |---|---|---|
@@ -361,9 +384,10 @@ MENU-CONTEXT — compact replica (norm: dev's `### MENU-CONTEXT`):
   counted as usual, reason relayed verbatim, the call не повторять.
 - FIX-NEVER-FIXES — Edit FORBIDDEN; Write only the repro test + the approved spec; the fix phase
   runs in dev; the dev command is printed, never run.
-- FIX-AUTOMIGRATE — validate → apply-if-clean in one pass after the approved Write; format errors
-  repaired in place, meaning goes back to the user; ends at the finale map + its closing
-  HANDOFF-DECISION menu (FINALE-CLASS-HANDOFF). Launch is always manual — `/mneme-dev` carries
+- FIX-AUTOMIGRATE — validate → apply-if-clean in one pass after the approved Write, a replacement
+  included; format errors repaired in place, meaning goes back to the user; a dry-run that ends on
+  `apply would REFUSE` stops at HOLDER-EXIT; ends at the finale map + its closing HANDOFF-DECISION
+  menu (FINALE-CLASS-HANDOFF). Launch is always manual — `/mneme-dev` carries
   `disable-model-invocation`; the menu only hands over the ready command.
 - SPEC-LINE-SHAPES — every line of the draft's Knowledge and Gameplan takes one of the forms the
   engine's spec parser accepts (Step 4, a replica of plan's rule); Step 5 checks the draft against

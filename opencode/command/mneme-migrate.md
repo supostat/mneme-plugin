@@ -30,10 +30,13 @@ not readable, say so and stop.
 ## Permissions (VIOLATION = ABORT)
 
 - Read: YES — to confirm the spec exists (and quote a line when explaining an error).
-- `mneme_workflow_migrate`: YES — the ONLY engine tool this skill drives. The
-  TOOL writes the phase files; the skill itself writes nothing.
-- Edit / Write / Bash / Grep: FORBIDDEN — no hand-authored phase files, no hand-fixes of conflicts,
-  no directory surgery. Conflict resolution is the USER's move, guided by the options below.
+- `mneme_workflow_migrate`: YES — the engine tool this skill drives. The TOOL
+  writes the phase files and moves a replaced folder; the skill itself writes nothing.
+- `mneme_workflow_abandon`: ONLY in HOLDER-EXIT, on the user's digit, for the
+  one run its menu names — never on another run of the block, never on an orphan.
+- Edit / Write / Bash / Grep: FORBIDDEN — no hand-authored phase files and no directory surgery:
+  the engine moves a replaced folder to `workflow-replaced/<slug>/<stamp>/` itself, and a refusal
+  is the USER's move, by digit, through HOLDER-EXIT.
   ONE carve-out: Bash ТОЛЬКО for the read-only session-tokens call before rendering a
   DECISION block (the TOKEN-LINE replica in Output format) — any other Bash stays FORBIDDEN.
 - `workflow_start` / `workflow_step` / `/mneme-dev`: FORBIDDEN — the skill ENDS at the map;
@@ -46,21 +49,39 @@ not readable, say so and stop.
 
 Call `workflow_migrate { spec_path }` — dry-run is the tool's default. It parses the spec's
 `# Gameplan` into phase files under the project corpus (`<corpusDir>/workflow/<spec-slug>/`) and
-classifies every target as `create`, `identical`, or `conflict` — writing NOTHING.
+lists one action per phase file — `create` (no file yet), `identical` (the file equals the new text
+and is skipped), `replace` (the file exists and differs) or `drop` (a phase file the new spec no
+longer has) — writing NOTHING. One `replace` or `drop` makes the apply replace the folder WHOLE,
+and the dry-run says so in the line `Replacing workflow/<slug>/: …`, shown verbatim: the current
+folder moves to `workflow-replaced/<slug>/<stamp>/`, nothing is deleted. The spec's Knowledge is
+not in the phase files — the engine keeps it in the spec's archive — so an edit of Knowledge alone
+leaves every phase `identical`.
 
 ### Step 2: apply-if-clean — same pass, no stop between
 
-- ZERO conflicts → immediately call `workflow_migrate { spec_path, apply: true }` in the SAME turn.
-  The happy path has NO intermediate confirmation: validate → apply is one motion, because dry-run
-  already proved every write is clean (`create` or `identical`; identical targets are skipped, so
-  re-migrating an unchanged spec is idempotent).
-- ANY conflict, or a tool error (unparseable Gameplan, missing sections) → STOP. Explain WHAT
-  diverged (name the conflicting file(s) verbatim from the tool response) and offer the numbered
-  ways out — do NOT guess, there is no force flag:
-  1. Править спеку и перезапустить `/mneme-migrate` (цель разошлась, потому что спека изменилась).
-  2. Снести подпапку `<corpusDir>/workflow/<spec-slug>/` руками и перезапустить — ТОЛЬКО если run
-     по этим фазам ещё не стартовал (иначе это осиротит событийный лог run'а).
-  3. Отказаться от миграции.
+- The dry-run does not end on `apply would REFUSE` → immediately call
+  `workflow_migrate { spec_path, apply: true }` in the SAME turn. The happy path has NO
+  intermediate confirmation, a replacement included: validate → apply is one motion, because the
+  dry-run's lines already show every write and every move, and the spec is the user's own. A run
+  that holds the spec blocks only a replacement: a write of `create` and `identical` alone goes
+  through, since the run keeps its phases and Knowledge in its start event.
+- HOLDER-EXIT — the dry-run ends on `apply would REFUSE`: unfinished runs hold the spec, and the
+  replacement waits for them. STOP before the apply, show the block
+  `Unfinished runs holding this spec:` verbatim and close with a DECISION over the FIRST run of
+  the block, one run per menu.
+  `1 — довести прогон <id> (ветка <b>): выдать команду` prints `git checkout <b>`, `/mneme-dev`
+  and `/mneme-migrate <путь>` as one fenced block, the last to run after that run's terminal,
+  and stops.
+  `2 — отменить прогон <id>` calls
+  `workflow_abandon { run_id: <id>, reason: "re-migration of <spec-slug>" }` only on that digit
+  and only for that run, relays its answer verbatim, then the dry-run again.
+  `3 — отказаться от миграции` writes nothing more.
+  The block `Orphaned runs (branch gone, not holding):` is information: it never stops the pass
+  and gets no chip. An apply refused for holders (`refusing to replace …`) or for a folder that
+  changed since the dry-run (`plan again`) goes back to the dry-run once. No menu payload rides
+  this choice: `workflow_abandon` carries none.
+- A tool error (unparseable Gameplan, missing sections) → STOP: relay the error verbatim and close
+  with `1 — править спеку и перезапустить /mneme-migrate` and `2 — отказаться от миграции`.
 
 ### Step 3: GRAPH-MAP — render the graph, then end
 
@@ -88,7 +109,9 @@ this same convention). Built strictly from `workflow_migrate`'s response — it 
   boundary candidate that stops BEFORE it carries the caveat «модули ещё не связаны». An `until`
   pause short of the integration terminal is a planned entry boundary — it must never read as
   «всё готово».
-- **Готовые команды** — real, runnable syntax:
+- **Готовые команды** — real, runnable syntax, the slug form: the engine's `Run it with:` line
+  names a phase file by its path, and the map prints the slug form instead — a path run carries no
+  Knowledge (dev's `### SLUG-RESOLVE`):
   - полный прогон: `/mneme-dev <spec-slug>`
   - до границы: `/mneme-dev <spec-slug> until <boundary-candidate-id>` (one line per candidate).
   - DOMAINS-TAIL (optional, last): `domains <a,b>` — the project-map domains the run's recall is
@@ -105,12 +128,13 @@ full run to the terminal, `until` the FIRST boundary candidate, and — in final
 notes (plan, fix; migrate itself stages nothing) — the staging-queue item per their own
 templates. Launch is ALWAYS manual: `/mneme-dev` carries `disable-model-invocation`, so a launch
 option promises only «выдать готовую команду» — never that the agent will run it. migrate's
-other DECISION block is the conflict exit of Step 2 (numbered ways out, digit-answered). The
-literal template (fill placeholders, never restructure):
+other DECISION blocks are HOLDER-EXIT and the tool-error exit of Step 2 (numbered ways out,
+digit-answered). The literal template (fill placeholders, never restructure):
 
 ```
-create: <N> · identical: <M> · conflict: <K>
+create: <N> · identical: <M> · replace: <R> · drop: <D>
 Apply: записано <W> файлов → <corpus>/workflow/<spec-slug>/
+The previous folder is kept at <corpus>/workflow-replaced/<spec-slug>/<stamp>.
 
 | Фаза | deps | done-when |
 |---|---|---|
@@ -127,20 +151,26 @@ wire-терминала — с оговоркой «модули ещё не с�
 `2 — выдать команду until <первый-кандидат>`
 ```
 
-(the `· wire-терминал` row and the «модули ещё не связаны» caveat appear ONLY when the graph
-carries a wire/integration terminal — see WIRE-TERMINAL-MARK above; other graphs render the
-table and candidates exactly as before; the «← рекомендую: <причина одной строкой>» suffix rides
-exactly ONE menu option; on the user's digit the skill re-prints THAT command alone as a fenced
-block — the launch itself stays the user's, per `disable-model-invocation`)
+(the counts are the dry-run's action lines, zeros included; the `The previous folder is kept at …`
+line and an `Orphaned runs (branch gone, not holding):` block are the apply answer's, verbatim, and
+stand only when the apply carries them; the `· wire-терминал` row and the «модули ещё не связаны»
+caveat appear ONLY when the graph carries a wire/integration terminal — see WIRE-TERMINAL-MARK
+above; other graphs render the table and candidates exactly as before; the
+«← рекомендую: <причина одной строкой>» suffix rides exactly ONE menu option; on the user's digit
+the skill re-prints THAT command alone as a fenced block — the launch itself stays the user's, per
+`disable-model-invocation`)
 
 ## Output format
 
 Russian runtime output (per the user's global ru-RU rule); protocol tokens (`workflow_migrate`,
-`create` / `identical` / `conflict`, `/mneme-dev`) stay literal. Print:
+`create` / `identical` / `replace` / `drop`, `/mneme-dev`) stay literal. Print:
 
-- одна строка исхода валидации: `create: N · identical: M · conflict: K`;
-- на happy path — подтверждение apply (сколько файлов записано, куда) и затем карту GRAPH-MAP;
-- на conflict/ошибке — что именно разошлось и нумерованные выходы (см. Step 2);
+- одна строка исхода валидации: `create: N · identical: M · replace: R · drop: D` — строки
+  dry-run по действиям, нули тоже; под ней строка `Replacing …` дословно, когда она есть;
+- на happy path — подтверждение apply (сколько файлов записано, куда), после замены строка
+  `The previous folder is kept at …` дословно, затем карту GRAPH-MAP;
+- на `apply would REFUSE` — блок держателей дословно и меню HOLDER-EXIT; на ошибке — текст ошибки
+  дословно и выходы Step 2; блок сирот — дословно, как сведения;
 - в конце карты — готовые команды `/mneme-dev` (полный прогон + until-кандидаты). Это ПОДСКАЗКА:
   скилл сам ничего не запускает.
 
@@ -153,12 +183,14 @@ output VERBATIM above the chips (`контекст ≈574k/1M · 57%`, or a degr
 
 ## Rules
 
-- ONE TOOL — the skill drives `workflow_migrate` and nothing else; the tool writes the files, the
-  skill writes nothing. VIOLATION = ABORT.
-- VALIDATE → APPLY-IF-CLEAN in ONE pass — no confirmation stop on the happy path; dry-run's clean
-  verdict IS the permission to apply.
-- CONFLICT = STOP — name the divergence verbatim, offer the three numbered ways out, never guess
-  and never force. Deleting the subfolder is only safe while no run has started on those phases.
+- TWO TOOLS — the skill drives `workflow_migrate`, and `workflow_abandon` only in HOLDER-EXIT;
+  the tools write, the skill writes nothing. VIOLATION = ABORT.
+- VALIDATE → APPLY-IF-CLEAN in ONE pass — no confirmation stop on the happy path, a replacement
+  included; a dry-run that does not end on `apply would REFUSE` IS the permission to apply.
+- HOLDER-EXIT — a dry-run that ends on `apply would REFUSE` STOPS before the apply: the holding
+  runs' block verbatim, one run per menu — finish it, abandon it on the user's digit, or decline;
+  orphans are information; the engine keeps the replaced folder in
+  `workflow-replaced/<slug>/<stamp>/`, and no folder is moved or deleted by hand.
 - ENDS AT THE MAP + MENU (FINALE-CLASS-HANDOFF) — never calls `/mneme-dev`, `workflow_start`, or
   `workflow_step`; launch is always manual (`/mneme-dev` carries `disable-model-invocation` — the
   agent cannot invoke it, even on an explicit digit), so the closing HANDOFF-DECISION menu only

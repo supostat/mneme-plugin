@@ -47,7 +47,11 @@ files. Resolve the argument in this order:
 - **full paths stay VALID** (compatibility): a directory (read every `phase-*.md` in it), several
   explicit file paths, a single file, or an INLINE phase-document body in quotes — read and passed
   as `phases` exactly as before. The engine records such a run's spec line as `spec none`, and its
-  frame on a resume is the line `knowledge: none — phases were passed as text`.
+  frame on a resume is the line `knowledge: none — phases were passed as text`. A migrated phase
+  file carries no Knowledge — the engine keeps it in the spec's archive — so a path run works
+  without the spec's Knowledge: prefer the slug. A path into `workflow-replaced/<slug>/<stamp>/`
+  runs the replaced version of the phases; while one of its phases equals a phase of the live
+  folder, that run holds the spec, and the next replacement of the spec waits for it.
 - `/mneme:dev` — NO argument: RESUME an existing run on the current branch (unchanged) — see
   `### Resume, detached HEAD, and stale runs`.
 
@@ -774,8 +778,8 @@ Every user-facing message of every mneme skill is assembled ONLY from these bloc
 - **DATA** — structured payload rendered to be scanned, not argued with: a numbered or bulleted
   list, a table, a fenced block (a diff-stat, a command, a queue of notes).
 - **VERDICT** — the literal outcome line of a check that already ran: `Gate verdict for …
-  PASS|FAIL`, a reviewer's pass/fail, migrate's `create: N · identical: M · conflict: K`. Quoted
-  verbatim, never paraphrased into prose.
+  PASS|FAIL`, a reviewer's pass/fail, migrate's
+  `create: N · identical: M · replace: R · drop: D`. Quoted verbatim, never paraphrased into prose.
 - **DECISION** — the CLOSING numbered menu (2-4 options) answered BY DIGIT ONLY. Its interaction
   properties are the DIGIT-CHOICE rules of `### BOUNDARY-CURATION` — exactly ONE option MAY carry
   «← рекомендую: <причина одной строкой>» (a bare recommendation is FORBIDDEN), the recommendation
