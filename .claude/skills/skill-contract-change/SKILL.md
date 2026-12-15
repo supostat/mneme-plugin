@@ -55,10 +55,14 @@ notes of step 1; this recipe is the order, not a copy.
    A check that compares a replica with its owner and names where they differ gets two shapes of
    mutation: one changes a word, one cuts the replica short of its last words, its `expect`
    naming the owner's missing words. No word change reaches the branch where the replica is a
-   prefix of the owner. A mutation of an end-to-end check that runs a command keeps the command
-   valid and changes what it prints: `--name-only` gains `--diff-filter=A`, it does not become
-   `--name-status`. A command that fails stops the guard before its checks run, and the prover
-   reports it as red for another reason.
+   prefix of the owner. A check of the order of items gets four shapes: two neighbours swapped,
+   a copy of an item beyond each neighbour with the original kept, a neighbour renamed, and a
+   neighbour moved out of the section the check reads. A swap leaves one copy of each item, so a
+   check that reads the first copy alone passes every swap and stays green on a copy left on the
+   wrong side; its failure line gives a reason that holds on either side. A mutation of an
+   end-to-end check that runs a command keeps the command valid and changes what it prints:
+   `--name-only` gains `--diff-filter=A`, it does not become `--name-status`. A command that fails
+   stops the guard before its checks run, and the prover reports it as red for another reason.
 6. **Review.** The reviewer gets the diff, the checklist of what the check claims and probes of
    the real module — never the recall bundle. Inside `/mneme:dev` a reviewer is spawned only for
    an agent-judged criterion of the phase (dev's REVIEW-SPAWN), so the spec gives the phase one
