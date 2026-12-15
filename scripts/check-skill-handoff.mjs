@@ -9,7 +9,7 @@
 // TEST, not the next live episode. The same argument covers every other fact a skill's text
 // states about itself — the finale class it claims, the bundle script it invokes, the tools it is
 // granted — and each of those facts is pinned by ONE map here, never by a second copy elsewhere.
-// Thirty checks:
+// Thirty-one checks:
 //
 //   (a) every non-dev skill declares its expected FINALE-CLASS token — and never both;
 //   (b) handoff finales (plan, fix, migrate) reference HANDOFF-DECISION and carry a closing
@@ -237,6 +237,29 @@
 //       carries the retired conflict counts or «снести подпапку»; (ad8) dev's full-paths item of
 //       SLUG-RESOLVE says a migrated phase file carries no Knowledge, advises the slug and names
 //       `workflow-replaced/<slug>/<stamp>/`, and migrate's Готовые команды item prints the slug form.
+//   (ae) ESCALATION-TRIAGE — `RUN ESCALATED` is triaged in the same response toward a new run of
+//       the same spec, and a phase HEAD already satisfies is submitted with no edits. (ae1) dev
+//       carries `### ESCALATION-TRIAGE` at a line start; (ae2) each area of the section,
+//       whitespace-normalized, states its clauses: the opening paragraph the engine's
+//       `retry_budget_exhausted` and the `Gate verdict … FAIL` section, THE RED LINES the
+//       `workflow_spec { run_id }` mapping, THE CLASS the three classes in their order with a
+//       timeout and an agent-judged FAIL as phase work and no class `вне фазы` for an output that
+//       names no path, THE MENU the four chips bound to their classes, open criteria settled one
+//       chip at a time, no menu with nothing to choose and no menu payload, every chip's own
+//       bullet with its outcome, the new run's one block in its order with the DONE-AT-HEAD line,
+//       the domains tail and the symptom template, the spec's path by the engine's slug rule and
+//       THE COMMIT before the block; (ae3) the `ESCALATION-RUN —` paragraph runs the criterion as
+//       the gate does — `/usr/bin/env <argv>`, every word single-quoted, no shell, never a test,
+//       no rewriting flag, clean paths only, the tree's status unchanged or a stop, the program's
+//       `command -v`, and never the gate's verdict; (ae4) the `RUN ESCALATED` terminal item names
+//       the section in the same response, and no retired chip or prompt survives; (ae5) the
+//       HANDOFF-DECISION item no longer exempts `RUN ESCALATED` and names the section, and the
+//       OUTPUT-GRAMMAR bullet in Rules names it; (ae6) the Bash permission grants ESCALATION-RUN's
+//       calls and the one Edit after the digit, and the workflow_spec permission names the
+//       section; (ae7) the execute_step branch carries the `- DONE-AT-HEAD —` item and REVIEW-SPAWN
+//       hands its reviewers the files whole; (ae8) Rules carry the `- ESCALATION-TRIAGE —` and
+//       `- DONE-AT-HEAD —` bullets and the done-when run «in the gate's place», MENU-CONTEXT lists
+//       the triage menus as uncovered and the Output format points at them.
 //
 // Dev tooling: lives at the repo ROOT, never inside plugin/ (same rule as the other check-*).
 //
@@ -1698,6 +1721,276 @@ if (!readyCommands.includes(READY_COMMANDS_SLUG)) {
   failures.push(`migrate: the Готовые команды item of GRAPH-MAP does not say «${READY_COMMANDS_SLUG}» — the map would copy the engine's path command, which carries no Knowledge; restore the slug-form clause in that item`);
 }
 
+// (ae) RUN ESCALATED triaged in the same response toward a new run, a phase HEAD already satisfies submitted with no edits
+const escalationTriage = sectionOf(devText, /^### ESCALATION-TRIAGE\b/m);
+const ESCALATION_TRIAGE_AREAS = [
+  {
+    area: 'the opening paragraph',
+    read: paragraphOpenedBy,
+    opening: /^Runs in the response that carries\b/m,
+    clauses: [
+      { anchor: '`<r>` is always `retry_budget_exhausted` and names no cause', loss: 'the cause would be looked for in the terminal line, which never carries one' },
+      { anchor: '`Gate verdict for <p>/<s> (attempt N): FAIL` section of that same response and nowhere later', loss: 'the triage would not read the one place the cause stands' },
+      { anchor: 'so a later session has no triage', loss: 'a later session would wait for a verdict the engine no longer gives' },
+    ],
+  },
+  {
+    area: 'item 1 THE RED LINES',
+    read: listItemOpenedBy,
+    opening: /^1\. THE RED LINES\b/m,
+    clauses: [
+      {
+        anchor: '`workflow_spec { run_id }` call maps it to the `- executable: <command> — <description>` line',
+        loss: 'a red line names only the description, so the command behind it would be guessed',
+      },
+    ],
+  },
+  {
+    area: 'item 2 THE CLASS',
+    read: listItemOpenedBy,
+    opening: /^2\. THE CLASS\b/m,
+    clauses: [
+      { anchor: 'a timeout and an agent-judged FAIL are `работа фазы`', loss: "a timeout or a reviewer's fail could be sent to /mneme:fix or edited out of the spec" },
+      { anchor: 'takes the first class below that fits it, in this order', loss: 'one red line could take two classes' },
+      { anchor: '- `критерий` — the output tail', loss: 'a wrong criterion would have no class and no correction' },
+      { anchor: 'shows the state the description asks for while the exit is red', loss: 'a criterion would be called wrong without the evidence that the state is right' },
+      { anchor: "- `вне фазы` — the red lies outside the run's paths, which are COMMIT-FIRST's", loss: 'a red check the phase did not touch would have no class and no fix line' },
+      { anchor: '`git diff --name-only <base> HEAD`', loss: 'what the run committed in past sessions would read as outside the run' },
+      { anchor: "every failing path it names is outside the run's paths", loss: 'a red line naming one path of the run could still be sent outside it' },
+      { anchor: 'a criterion whose output names no path never takes this class', loss: 'a check whose output names only its own script would read as outside the run' },
+      { anchor: '- `работа фазы` — every other red line', loss: 'a red line no other class fits would stay unclassed' },
+    ],
+  },
+  {
+    area: 'item 3 THE MENU',
+    read: listItemOpenedBy,
+    opening: /^3\. THE MENU\b/m,
+    clauses: [
+      { anchor: 'A criterion is open until a chip settles it', loss: 'the triage would not know which criteria still wait for a choice' },
+      { anchor: 'One chip per class that still holds an open criterion, `работа фазы` aside, and the new run last', loss: 'the menu would offer chips for nothing or put the new run first' },
+      { anchor: "`проверить на HEAD: <описание>` for `вне фазы` when the class's first open criterion is by text", loss: 'the HEAD check would be offered for a test' },
+      { anchor: 'output name are clean in the working tree', loss: 'the HEAD check would be offered over dirty paths, which are not what HEAD holds' },
+      { anchor: '`выдать строку /mneme:fix: <описание>` for `вне фазы` otherwise', loss: 'a red line outside the run that cannot be checked would get no fix line' },
+      { anchor: '`поправить критерий: <описание>` for `критерий`', loss: 'a wrong criterion would get no correction' },
+      { anchor: 'and `новый прогон <slug>` always', loss: 'the menu would have no way to the new run' },
+      { anchor: 'Every chip but the new run works on one criterion and renders the triage again', loss: 'one chip would end the triage and leave a second red criterion unanswered' },
+      { anchor: 'there is nothing to choose: no menu renders', loss: 'a menu would render with the new run as its only chip' },
+      { anchor: 'the class that would turn the new run red again', loss: 'the recommendation would lose its reason' },
+      { anchor: 'No menu payload rides these choices', loss: 'a call could be stamped for a choice no engine call meets' },
+    ],
+  },
+  {
+    area: 'the `проверить на HEAD` chip bullet',
+    read: listItemOpenedBy,
+    opening: /^- `проверить на HEAD: <описание>` →/m,
+    clauses: [
+      { anchor: '→ ESCALATION-RUN of its command, the result as DATA', loss: 'the HEAD check would run some other way than the gate, or be reported as a verdict' },
+      { anchor: 'its symptom «на HEAD тоже красный»', loss: 'the fix line would not say that HEAD is red too' },
+      { anchor: 'Green → the criterion moves to `работа фазы`', loss: 'a check green at HEAD would still be sent to /mneme:fix' },
+    ],
+  },
+  {
+    area: 'the `выдать строку /mneme:fix` chip bullet',
+    read: listItemOpenedBy,
+    opening: /^- `выдать строку \/mneme:fix: <описание>` →/m,
+    clauses: [
+      { anchor: 'whose symptom carries «не проверено на HEAD: <причина>»', loss: 'an unchecked red line would read as checked at HEAD' },
+      { anchor: 'a criterion not by text, or a dirty path', loss: 'the reason the HEAD check was not run would be lost' },
+    ],
+  },
+  {
+    area: 'the `поправить критерий` chip bullet',
+    read: listItemOpenedBy,
+    opening: /^- `поправить критерий: <описание>` →/m,
+    clauses: [
+      { anchor: '«не проверено: не по тексту — проверит гейт нового прогона»', loss: 'a corrected test would read as checked' },
+      { anchor: '`1 — записать правку в <путь>`, `2 — другая правка`, `3 — отказаться`', loss: 'the correction would be written without its own digit' },
+      { anchor: 'Digit `1` → ONE Edit of that spec', loss: 'the correction could take several edits or touch another file' },
+      { anchor: "the command line inside the criterion's fence and the description line under it, nothing else", loss: 'the edit could reach beyond the criterion it corrects' },
+      { anchor: "the edited spec joins the run's paths", loss: 'the edited spec would stay out of the commit before the new run' },
+      { anchor: "the new run's block takes `/mneme:migrate <путь>`", loss: 'the new run would start from the phase files the correction never reached' },
+      { anchor: 'Digit `3` → the criterion stays open, and the triage renders again', loss: 'declining a correction would end the triage' },
+    ],
+  },
+  {
+    area: 'the `новый прогон` chip bullet',
+    read: listItemOpenedBy,
+    opening: /^- `новый прогон <slug>` →/m,
+    clauses: [
+      { anchor: "→ THE COMMIT, then the new run's block", loss: 'the new run could start over uncommitted work' },
+      { anchor: 'every criterion still open outside `работа фазы`', loss: "the phase's own work would be listed as unsettled" },
+      { anchor: 'is listed under it as «не решено: <описание>»', loss: 'a criterion left open would vanish from the hand-over' },
+    ],
+  },
+  {
+    area: "the new run's block paragraph",
+    read: paragraphOpenedBy,
+    opening: /^The new run's block is ONE fenced block\b/m,
+    clauses: [
+      { anchor: 'in this order: every `/mneme:fix "<симптом>"` line the triage took', loss: 'the fix lines would not open the block' },
+      { anchor: '`/mneme:migrate <путь>` when a criterion was edited', loss: 'an edited criterion would not reach the phase files' },
+      { anchor: 'and `/mneme:dev <slug>` last', loss: 'the new run could start before the fixes and the migration' },
+      { anchor: 'each line runs after the one above it finishes, a fix run on its `RUN COMPLETE`', loss: 'the lines could be run together' },
+      { anchor: '«готовые фазы сдаются без правок — DONE-AT-HEAD»', loss: 'the new run would rework the phases the escalated run committed' },
+      { anchor: '«хвост domains прогона не восстановить', loss: 'a lost domains tail would go unmentioned' },
+      { anchor: "The symptom follows fix's template", loss: 'the fix line would not take the form /mneme:fix reads' },
+      { anchor: '<хвост вывода дословно, строки через « / »>', loss: 'the output tail would break the fix line over several lines' },
+      { anchor: 'inner quotes turned into «», so the line stays one line', loss: 'an inner quote would close the fix argument early' },
+    ],
+  },
+  {
+    area: "the spec's path paragraph",
+    read: paragraphOpenedBy,
+    opening: /^The spec's path is\b/m,
+    clauses: [
+      { anchor: 'the file under `docs/` that carries `# Gameplan`', loss: 'the correction could land in a file that is not a spec' },
+      { anchor: 'every character outside `[a-z0-9-]` a dash, dash runs collapsed, edge dashes trimmed', loss: "the spec would not be matched to the run's slug by the engine's rule" },
+      { anchor: 'None or several such files', loss: 'an ambiguous spec path would be guessed' },
+      { anchor: 'no correction menu renders, nothing is edited', loss: 'a guessed spec could be edited' },
+    ],
+  },
+  {
+    area: 'the `ESCALATION-RUN —` paragraph',
+    read: paragraphOpenedBy,
+    opening: /^ESCALATION-RUN —/m,
+    clauses: [
+      { anchor: '`/usr/bin/env <argv>` from the project root', loss: 'the check would run in the shell, not the way the gate spawns it' },
+      { anchor: "every word single-quoted on the Bash tool's line", loss: "the user's shell would strip quotes and expand globs before /usr/bin/env sees the words" },
+      { anchor: 'no shell, as at the gate', loss: 'an alias or a shell grep would answer where the gate spawns the real program' },
+      { anchor: 'never a test', loss: 'a test would execute the project code on a tree that is not HEAD' },
+      { anchor: 'never a command that builds, serves or migrates', loss: 'the check could change the project' },
+      { anchor: 'no flag that rewrites files', loss: 'a formatter could rewrite files the triage cannot restore' },
+      { anchor: '(`git status --porcelain -- <paths>` prints nothing)', loss: 'the HEAD check would read dirty files and claim HEAD' },
+      { anchor: '`git status --porcelain` is taken before and after, and a difference stops the triage', loss: 'a write by the check would go unnoticed' },
+      { anchor: 'Beside the result stands `command -v <program>`', loss: 'the program found on the shell PATH would not be shown' },
+      { anchor: "is DATA, never reported as the gate's verdict", loss: "the triage's own run would be reported as the gate's verdict" },
+    ],
+  },
+  {
+    area: 'the `THE COMMIT —` paragraph',
+    read: paragraphOpenedBy,
+    opening: /^THE COMMIT —/m,
+    clauses: [
+      { anchor: "the new run's block waits for it", loss: 'the commands could come before the commit' },
+      { anchor: "COMMIT-FIRST's commit block closes the response", loss: 'the commit would be asked in a form of its own' },
+      { anchor: 'сначала коммит, потом команды нового прогона', loss: 'the user would not see why the commit comes first' },
+      { anchor: '`git add -- <every path git status lists>`', loss: 'the commit would not say which paths it adds' },
+      { anchor: 'a path outside the run puts the recommendation on `3 — сам`', loss: 'a path beside the run would be committed on the recommendation' },
+      { anchor: 'a refused commit is relayed verbatim and the turn stops', loss: 'a refused commit would be retried or hidden' },
+      { anchor: 'A clean tree gets the block at once', loss: 'a clean tree would be asked for a commit' },
+    ],
+  },
+];
+const ESCALATION_CLASS_ORDER = ['критерий', 'вне фазы', 'работа фазы'];
+if (escalationTriage === null) {
+  failures.push('dev: no `### ESCALATION-TRIAGE` section — RUN ESCALATED would end without a way to a new run of the same spec; restore the section after COMMIT-FIRST');
+} else {
+  for (const { area, read, opening, clauses } of ESCALATION_TRIAGE_AREAS) {
+    const areaText = read(escalationTriage, opening);
+    if (areaText === null) {
+      failures.push(`dev: ESCALATION-TRIAGE lacks ${area} — every clause it carries is gone; restore ${area} in the section`);
+      continue;
+    }
+    for (const { anchor, loss } of clauses.filter((clause) => !normalize(areaText).includes(clause.anchor))) {
+      failures.push(`dev: ${area} of ESCALATION-TRIAGE does not say «${anchor}» — ${loss}; restore the clause there`);
+    }
+  }
+  const classItem = normalize(listItemOpenedBy(escalationTriage, /^2\. THE CLASS\b/m) ?? '');
+  const classPositions = ESCALATION_CLASS_ORDER.map((className) => classItem.indexOf(`- \`${className}\` —`));
+  const classesInOrder = classPositions.every((position, index) => index === 0 || position > classPositions[index - 1]);
+  if (!classPositions.includes(-1) && !classesInOrder) {
+    failures.push(`dev: item 2 THE CLASS of ESCALATION-TRIAGE does not list its classes in the order ${ESCALATION_CLASS_ORDER.map((className) => `\`${className}\``).join(', ')} — the first class that fits a red line decides, so a wrong criterion would be sent to /mneme:fix; restore the order`);
+  }
+}
+
+const ESCALATED_TERMINAL_CLAUSE = '`### ESCALATION-TRIAGE` in the same response';
+const escalatedTerminal = listItemOpenedBy(devText, /^- `RUN ESCALATED at <p>\/<s>: <r>` →/m);
+if (!normalize(escalatedTerminal ?? '').includes(ESCALATED_TERMINAL_CLAUSE)) {
+  failures.push(`dev: the \`RUN ESCALATED\` item of the Terminals branch does not say «${ESCALATED_TERMINAL_CLAUSE}» — the verdict's cause would be gone before a triage reads it; name the section in that item`);
+}
+const RETIRED_ESCALATION_MARKERS = ['повторить вручную', 'The ESCALATED prompt lists'];
+for (const marker of RETIRED_ESCALATION_MARKERS.filter((retired) => devText.includes(retired))) {
+  failures.push(`dev: carries the retired «${marker}» — RUN ESCALATED closes with the ESCALATION-TRIAGE menus; drop it`);
+}
+
+const HANDOFF_ESCALATION_CLAUSES = [
+  { anchor: 'terminal turns (`RUN COMPLETE` / `RUN FAILED` / abandoned)', loss: 'RUN ESCALATED would be exempt and close with no menu' },
+  { anchor: '`RUN ESCALATED` is not exempt: it closes with the `### ESCALATION-TRIAGE` menu', loss: 'the menu RUN ESCALATED closes with would have no name' },
+  { anchor: 'the triage offers no choice', loss: 'a triage with nothing to choose would still be held to a menu' },
+];
+const handoffDecisionItem = normalize(listItemOpenedBy(devText, /^- HANDOFF-DECISION\b/m) ?? '');
+for (const { anchor, loss } of HANDOFF_ESCALATION_CLAUSES.filter((clause) => !handoffDecisionItem.includes(clause.anchor))) {
+  failures.push(`dev: the HANDOFF-DECISION item does not say «${anchor}» — ${loss}; restore the clause in that item`);
+}
+const OUTPUT_GRAMMAR_ESCALATION = '`RUN ESCALATED` closing with the ESCALATION-TRIAGE menu';
+if (!normalize(listItemOpenedBy(devRules, /^- OUTPUT-GRAMMAR\b/m) ?? '').includes(OUTPUT_GRAMMAR_ESCALATION)) {
+  failures.push(`dev: the OUTPUT-GRAMMAR bullet in Rules does not say «${OUTPUT_GRAMMAR_ESCALATION}» — the summary would exempt RUN ESCALATED again; restore it in the bullet`);
+}
+
+const BASH_ESCALATION_GRANTS = [
+  { anchor: 'Inside `### ESCALATION-TRIAGE`, Bash runs ESCALATION-RUN (`/usr/bin/env <argv>`', loss: 'the HEAD check would run a call its grant does not describe' },
+  { anchor: '`git status --porcelain` with or without `-- <paths>`', loss: 'the clean-path and before-and-after status calls would have no grant' },
+  { anchor: '`command -v <program>`', loss: "the program lookup beside the result would have no grant" },
+  { anchor: "Grep finds the run's spec under `docs/`", loss: "the search for the run's spec would have no grant" },
+  { anchor: "ONE Edit, after the user's digit", loss: "the spec could be edited without the user's digit" },
+];
+const devBashPermission = normalize(listItemOpenedBy(devPermissions, /^- Edit \/ Write \/ Bash \/ Grep:/m) ?? '');
+for (const { anchor, loss } of BASH_ESCALATION_GRANTS.filter((grant) => !devBashPermission.includes(grant.anchor))) {
+  failures.push(`dev: the Edit / Write / Bash / Grep permission does not say «${anchor}» — ${loss}; restore it in that item`);
+}
+const WORKFLOW_SPEC_ESCALATION = 'and in `### ESCALATION-TRIAGE`';
+if (!normalize(listItemOpenedBy(devPermissions, /^- `mcp__plugin_mneme_memory__workflow_spec`:/m) ?? '').includes(WORKFLOW_SPEC_ESCALATION)) {
+  failures.push(`dev: the workflow_spec permission does not say «${WORKFLOW_SPEC_ESCALATION}» — the triage would map red lines to commands with a call its grant does not describe; restore it in that item`);
+}
+
+const DONE_AT_HEAD_CLAUSES = [
+  { anchor: 'a phase whose tasks the code at HEAD already satisfies', loss: 'the item would have no trigger' },
+  { anchor: 'is submitted as a success with NO edits', loss: 'a new run would rework what the escalated run committed' },
+  { anchor: 'never rework it', loss: 'a done phase could be rewritten' },
+  { anchor: 'are spawned fresh', loss: 'the reviewers of the escalated run could vote again' },
+  { anchor: 'the files its tasks name, whole', loss: 'the reviewers would judge an empty diff' },
+  { anchor: 'its harvest is `[]` with the usual `used_notes` declaration', loss: 'the work the escalated run harvested would be staged twice' },
+  { anchor: 'A retry after its red gate is ordinary phase work', loss: 'a red gate on a done phase would be answered with no edits again' },
+];
+const doneAtHeadItem = listItemOpenedBy(sectionOf(devText, /^### execute_step branch\b/m) ?? '', /^- DONE-AT-HEAD —/m);
+if (doneAtHeadItem === null) {
+  failures.push('dev: the execute_step branch has no `- DONE-AT-HEAD —` item — a new run would rework the phases an escalated run committed; restore the item after Submit');
+} else {
+  for (const { anchor, loss } of DONE_AT_HEAD_CLAUSES.filter((clause) => !normalize(doneAtHeadItem).includes(clause.anchor))) {
+    failures.push(`dev: the DONE-AT-HEAD item of the execute_step branch does not say «${anchor}» — ${loss}; restore the clause in that item`);
+  }
+}
+const REVIEW_SPAWN_DONE_AT_HEAD = '(for a DONE-AT-HEAD phase, the files its tasks name, whole)';
+const reviewSpawnInput = listItemOpenedBy(sectionOf(devText, /^### REVIEW-SPAWN\b/m) ?? '', /^- AFTER the phase's code work\b/m);
+if (!normalize(reviewSpawnInput ?? '').includes(REVIEW_SPAWN_DONE_AT_HEAD)) {
+  failures.push(`dev: REVIEW-SPAWN does not say «${REVIEW_SPAWN_DONE_AT_HEAD}» — a DONE-AT-HEAD phase's reviewers would judge an empty diff; restore it in the spawn item`);
+}
+
+const ESCALATION_RULES = [
+  { bullet: '- ESCALATION-TRIAGE —', opening: /^- ESCALATION-TRIAGE —/m, trigger: 'on `RUN ESCALATED` the same response', repair: 'repeat the section trigger in the bullet' },
+  { bullet: '- DONE-AT-HEAD —', opening: /^- DONE-AT-HEAD —/m, trigger: 'a phase whose tasks HEAD already satisfies is submitted with no edits', repair: 'repeat the item trigger in the bullet' },
+];
+for (const { bullet, opening, trigger, repair } of ESCALATION_RULES) {
+  const rule = listItemOpenedBy(devRules, opening);
+  if (rule === null) {
+    failures.push(`dev: no \`${bullet}\` bullet in Rules — the rule would have no summary; restore the bullet`);
+  } else if (!normalize(rule).includes(trigger)) {
+    failures.push(`dev: the \`${bullet}\` bullet in Rules does not say «${trigger}» — the summary would lose the trigger; ${repair}`);
+  }
+}
+const GATE_PLACE_RULE = "does NOT run done-when commands in the gate's place";
+if (!normalize(listItemOpenedBy(devRules, /^- The skill does NOT decide\b/m) ?? '').includes(GATE_PLACE_RULE)) {
+  failures.push(`dev: the last bullet in Rules does not say «${GATE_PLACE_RULE}» — it would forbid the ESCALATION-RUN check the triage needs; restore it in the bullet`);
+}
+const UNCOVERED_ESCALATION_MENUS = 'the ESCALATION-TRIAGE menus';
+if (!normalize(listItemOpenedBy(sectionOf(devText, /^### MENU-CONTEXT\b/m) ?? '', /^- Honestly UNCOVERED menus\b/m) ?? '').includes(UNCOVERED_ESCALATION_MENUS)) {
+  failures.push(`dev: MENU-CONTEXT's uncovered menus do not list «${UNCOVERED_ESCALATION_MENUS}» — a triage choice could be stamped for a call no engine makes; restore it in that item`);
+}
+const OUTPUT_FORMAT_ESCALATION = 'On `RUN ESCALATED` the questions are the digit menus of `### ESCALATION-TRIAGE`';
+if (!normalize(sectionOf(devText, /^## Output format\b/m) ?? '').includes(OUTPUT_FORMAT_ESCALATION)) {
+  failures.push(`dev: the Output format does not say «${OUTPUT_FORMAT_ESCALATION}» — RUN ESCALATED would be asked in a form of its own; restore the sentence`);
+}
+
 if (failures.length > 0) {
   console.error('Handoff-finale sync check FAILED:');
   for (const failure of failures) console.error(`  - ${failure}`);
@@ -1705,5 +1998,5 @@ if (failures.length > 0) {
 }
 
 console.log(
-  'Handoff-finale sync check passed: finale classes declared, handoff menus in place, staging grants curated, contract replicas aligned, no stale markers, MENU-CONTEXT replicas aligned and unweakened, SPEC-REVIEW-MENU replicas aligned with self-endorsement barred, invoked bundle scripts present, allowed-tools grants matching their contracts, the handoff phrase shared by design and plan, resume free of event-log markers, RESOLVE-INDEX replicas aligned and never retried, the map contract anchored where it is consumed, the model-invocable registry pinned to exactly the diary and prompt skills, the diary contract anchored in dev\'s terminal and the diary skill with its skill-candidate rule, and every command the skills name and hand over resolved to the bundle\'s own — real names, route templates shaped like their targets\' arguments, handoff lines byte-identical across finales, prompt\'s triggers and self-check labels, every entry named in setup\'s finale, and the spec line shapes replicated in plan and fix, each checked in its review step, with the dep-edge marks in the phase title, and plan\'s evidence rules — a tool\'s self-test cases derived from its rules one to one and compared in Step 6, a sufficiency claim backed by a run in Step 3 or marked unverified, and dev\'s harvest evidence rules — an artifact claiming only what its phase observed, one mutation per spec run named against the check it broke — with the lines read before an accept recommendation in the dev and diary curations, and the dedup judge\'s contract — its card forms quoted, the supersede chip ruled and stamped in four curations, setup\'s consent and adopt anchors, and the tools they need — and the map handoff: dev\'s complete-run finale offering `/mneme:map run <run_id>` only over touched sections, map\'s run form with the run\'s spec and its code-grounded invariants, prompt never composing it, the diff rule counting the working tree in both skills, the commit before the hand-over and the clusters waiting for it, a covered cluster re-described by its own section\'s diff — and plan\'s HEAD-LINT-RUN: lint criteria run against HEAD before the review menu under the third Bash carve-out, with their clauses, count and review line in place — and the map\'s anchors read in one call: dev\'s finale and plan\'s domain pick read no body, map reads whole only the section a cluster rewrites, and the anchor list is read whole-element in all three — and the run\'s spec taken from the engine: dev frames every phase with it and starts by slug, map and resume read it in one call, diary names it, and no skill computes the corpus path — and the control-states item of the etalon acceptance carried once by design\'s ETALON-ACCEPTANCE and once by plan\'s replica — and the last phase\'s notes curated on RUN COMPLETE: dev\'s TERMINAL-CURATION section with its clauses, named before MAP-HANDOFF in the terminal, granted the staging tools and notes_list, excepted in HANDOFF-DECISION and the OUTPUT-GRAMMAR rule, with its Rules bullet and the terminal head of the queue — and the map\x27s dependencies named by map section ids: the describer handed the pass\x27s cluster ids and the Step 0 anchor lines, a section\x27s id by ANCHOR-LIST and a cluster\x27s only where no section covers the file, every bullet opening with its id, the retired cluster-id rule gone, VALIDATE skipping a second wrong id and the finale counting the skip, with its Rules bullet — and a re-described map section keeping what it stored: the describer handed the stored anchors and terms and starting from them, a stored anchor leaving only with its path and the stored key files counted toward five, VALIDATE reading a stored anchor\x27s path, taking it for dead only when Read answers that the path does not exist — a directory\x27s EISDIR counted as a live path — and re-spawning a draft that lost a live one with the lost anchors named, a second loss skipped and never patched by hand, the finale counting the skip, with its Rules bullet leaving a stored anchor only with its path — and a re-migration replacing the phase folder in one pass: migrate\x27s HOLDER-EXIT item with its twelve clauses, carried word for word by plan and fix, the happy path applying a replacement too, the counts of the four actions create, identical, replace and drop and the saved-folder line in every finale, the workflow_abandon grant only in HOLDER-EXIT on the user\x27s digit for the one run its menu names, the retired conflict gone, and dev\x27s advice to run a migrated spec by its slug.',
+  'Handoff-finale sync check passed: finale classes declared, handoff menus in place, staging grants curated, contract replicas aligned, no stale markers, MENU-CONTEXT replicas aligned and unweakened, SPEC-REVIEW-MENU replicas aligned with self-endorsement barred, invoked bundle scripts present, allowed-tools grants matching their contracts, the handoff phrase shared by design and plan, resume free of event-log markers, RESOLVE-INDEX replicas aligned and never retried, the map contract anchored where it is consumed, the model-invocable registry pinned to exactly the diary and prompt skills, the diary contract anchored in dev\'s terminal and the diary skill with its skill-candidate rule, and every command the skills name and hand over resolved to the bundle\'s own — real names, route templates shaped like their targets\' arguments, handoff lines byte-identical across finales, prompt\'s triggers and self-check labels, every entry named in setup\'s finale, and the spec line shapes replicated in plan and fix, each checked in its review step, with the dep-edge marks in the phase title, and plan\'s evidence rules — a tool\'s self-test cases derived from its rules one to one and compared in Step 6, a sufficiency claim backed by a run in Step 3 or marked unverified, and dev\'s harvest evidence rules — an artifact claiming only what its phase observed, one mutation per spec run named against the check it broke — with the lines read before an accept recommendation in the dev and diary curations, and the dedup judge\'s contract — its card forms quoted, the supersede chip ruled and stamped in four curations, setup\'s consent and adopt anchors, and the tools they need — and the map handoff: dev\'s complete-run finale offering `/mneme:map run <run_id>` only over touched sections, map\'s run form with the run\'s spec and its code-grounded invariants, prompt never composing it, the diff rule counting the working tree in both skills, the commit before the hand-over and the clusters waiting for it, a covered cluster re-described by its own section\'s diff — and plan\'s HEAD-LINT-RUN: lint criteria run against HEAD before the review menu under the third Bash carve-out, with their clauses, count and review line in place — and the map\'s anchors read in one call: dev\'s finale and plan\'s domain pick read no body, map reads whole only the section a cluster rewrites, and the anchor list is read whole-element in all three — and the run\'s spec taken from the engine: dev frames every phase with it and starts by slug, map and resume read it in one call, diary names it, and no skill computes the corpus path — and the control-states item of the etalon acceptance carried once by design\'s ETALON-ACCEPTANCE and once by plan\'s replica — and the last phase\'s notes curated on RUN COMPLETE: dev\'s TERMINAL-CURATION section with its clauses, named before MAP-HANDOFF in the terminal, granted the staging tools and notes_list, excepted in HANDOFF-DECISION and the OUTPUT-GRAMMAR rule, with its Rules bullet and the terminal head of the queue — and the map\x27s dependencies named by map section ids: the describer handed the pass\x27s cluster ids and the Step 0 anchor lines, a section\x27s id by ANCHOR-LIST and a cluster\x27s only where no section covers the file, every bullet opening with its id, the retired cluster-id rule gone, VALIDATE skipping a second wrong id and the finale counting the skip, with its Rules bullet — and a re-described map section keeping what it stored: the describer handed the stored anchors and terms and starting from them, a stored anchor leaving only with its path and the stored key files counted toward five, VALIDATE reading a stored anchor\x27s path, taking it for dead only when Read answers that the path does not exist — a directory\x27s EISDIR counted as a live path — and re-spawning a draft that lost a live one with the lost anchors named, a second loss skipped and never patched by hand, the finale counting the skip, with its Rules bullet leaving a stored anchor only with its path — and a re-migration replacing the phase folder in one pass: migrate\x27s HOLDER-EXIT item with its twelve clauses, carried word for word by plan and fix, the happy path applying a replacement too, the counts of the four actions create, identical, replace and drop and the saved-folder line in every finale, the workflow_abandon grant only in HOLDER-EXIT on the user\x27s digit for the one run its menu names, the retired conflict gone, and dev\x27s advice to run a migrated spec by its slug — and RUN ESCALATED triaged in the same response toward a new run of the same spec: dev\x27s ESCALATION-TRIAGE section with the red lines mapped to their commands, the three classes in their order, one chip per open criterion re-rendering the triage, no menu with nothing to choose, the new run\x27s one block after THE COMMIT, the spec found by the engine\x27s slug rule and the criterion run the way the gate spawns it and never as its verdict, named by the terminal, HANDOFF-DECISION, Permissions, MENU-CONTEXT, Output format and Rules, and a phase HEAD already satisfies submitted with no edits under fresh reviewers given its files whole.',
 );
