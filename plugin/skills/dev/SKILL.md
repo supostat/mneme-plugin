@@ -95,12 +95,17 @@ input (many phases in one start) is orthogonal to the SINGLE-STEP-per-phase inva
   `git ls-files --others --exclude-standard` — and COMMIT-FIRST's read-only base diff
   `git diff --name-only <base> HEAD` and its commit block: its read-only diff-stat
   (`git diff --stat HEAD`) when it renders, `git add` / `git commit` after the user's digit.
+  Inside `### ESCALATION-TRIAGE`, Bash runs ESCALATION-RUN (`/usr/bin/env <argv>`,
+  `git status --porcelain` with or without `-- <paths>`, `command -v <program>`), COMMIT-FIRST's read-only
+  base diff and its commit block; Grep finds the run's spec under `docs/`; and ONE Edit, after
+  the user's digit, changes the command line and the description line of the one criterion the
+  `поправить критерий` chip names, in that spec.
 - `mcp__plugin_mneme_memory__workflow_start` / `mcp__plugin_mneme_memory__workflow_step`: YES —
   the only two engine tools that advance the run.
 - `mcp__plugin_mneme_memory__workflow_spec`: YES — read-only by construction: it writes nothing
   (no event, no file) and answers every non-answer as text. `{ spec_slug }` and `{}` ONLY in
   `### SLUG-RESOLVE`, before the start; `{ run_id }` ONLY in `### SPEC-FRAME`, in the EXISTING-RUN
-  check of `### Start path` and in MAP-HANDOFF's COMMIT-FIRST.
+  check of `### Start path`, in MAP-HANDOFF's COMMIT-FIRST and in `### ESCALATION-TRIAGE`.
 - `mcp__plugin_mneme_memory__map_list`: ONLY inside `### MAP-HANDOFF` on the `RUN COMPLETE`
   terminal — `{ anchors: true }`, once: every section's commit and anchors, no body. It reads;
   `map_put` / `map_delete` are `/mneme:map`'s and FORBIDDEN here.
@@ -391,7 +396,8 @@ reasoned «← рекомендую», silence = pause).
   пишется». An outcome with no engine call writes nothing — never synthesize a call for coverage;
   a call stamped for a decision that did not happen would make agreement count phantom decisions.
 - Honestly UNCOVERED menus (an admission, not an omission): SPEC-REVIEW approve, the commit menu
-  (COMMIT-TURN-SPLIT), run-pause `1 — дальше / 2 — пауза`, the MAP-HANDOFF menu — no engine call
+  (COMMIT-TURN-SPLIT), run-pause `1 — дальше / 2 — пауза`, the MAP-HANDOFF menu,
+  the ESCALATION-TRIAGE menus — no engine call
   exists at choice time and the closed class registry offers no door (engine: commit/boundary
   classes are a future extend). Request resolutions (retag / retire / reanchor): menu НЕ передавать — v1 stamps NOTE
   resolutions only, the engine silently drops it on requests, and passing it would fake
@@ -492,6 +498,12 @@ carries it, the frame comes from `workflow_spec { run_id }`, which is read-only 
 - Submit `workflow_step { run_id, step_result: { phase_id, step_id, attempt, outcome: "success" | "failure" } }`
   — carry `run_id` and echo the three ids exactly. `step_result` and `harvest_artifacts` are
   MUTUALLY EXCLUSIVE.
+- DONE-AT-HEAD — a phase whose tasks the code at HEAD already satisfies (a new run's phase
+  whose work an escalated run already committed) is submitted as a success with NO edits: read
+  the files its tasks name, find every task done, and submit — never rework it. Its reviewers
+  (`### REVIEW-SPAWN`) are spawned fresh and get, in place of the empty diff, the files its tasks
+  name, whole; its harvest is `[]` with the usual `used_notes` declaration — the escalated run
+  harvested that work already. A retry after its red gate is ordinary phase work.
 - FINAL-STEP note: on a final-step SUCCESS the engine ITSELF runs the done-when gate commands — the
   GATE verdict, not the submission, becomes the real outcome. When the done-when block says "Do not
   send agent_votes" (ZERO agent-judged criteria — e.g. from-spec / converter graphs, all executable),
@@ -507,7 +519,8 @@ final-step flow gains a review pass:
 
 - AFTER the phase's code work is done and looks like a success, and BEFORE submitting, SPAWN a
   review agent (one per criterion, or one covering several related ones) with EXACTLY this input:
-  the phase's DIFF, a CHECKLIST derived from the criterion's text, and the done-when wording. NO
+  the phase's DIFF (for a DONE-AT-HEAD phase, the files its tasks name, whole), a CHECKLIST
+  derived from the criterion's text, and the done-when wording. NO
   recall bundle — the reviewer is NOT the coder, so this is the one D4-safe hop (see
   `## NEVER-DELEGATE-EXECUTE-STEP`, single source of truth: the memory channel feeds the CODE work,
   which stays in the main agent; a reviewer needs the diff, not the memory).
@@ -603,9 +616,11 @@ appeal.
   menu) or MAP-HANDOFF finds touched map sections (it closes with the map menu — when the working
   tree holds uncommitted paths, in the next response after COMMIT-FIRST's commit block).
 - `RUN FAILED: <r>` → stop; print the failure reason in Russian.
-- `RUN ESCALATED at <p>/<s>: <r>` → the retry budget is exhausted; SHOW phase / step / reason and
-  ASK the user how to proceed (Russian, numbered options — e.g. `1. повторить вручную`,
-  `2. отредактировать фазу`, `3. прервать`). Do NOT silently loop.
+- `RUN ESCALATED at <p>/<s>: <r>` → the retry budget is exhausted and the run is over: SHOW
+  phase and step, then `### ESCALATION-TRIAGE` in the same response — the red lines of the
+  verdict, their class and, while a choice is left, the digit menu toward a new run of the same
+  spec. Do NOT silently
+  loop.
 
 ### TERMINAL-CURATION — the last phase's notes at `RUN COMPLETE`
 
@@ -722,6 +737,109 @@ two-chip menu follow at once, under the PROSE line «`/mneme:map` отложит
 незакоммиченными файлами («ждёт коммита»), пока их не закоммитят». Silence = pause. No menu
 payload rides the commit choice — the commit menu is honestly uncovered (`### MENU-CONTEXT`).
 
+### ESCALATION-TRIAGE — from `RUN ESCALATED` to a new run of the same spec
+
+Runs in the response that carries `RUN ESCALATED at <p>/<s>: <r>`, right after the terminal's
+lines. `<r>` is always `retry_budget_exhausted` and names no cause: the cause stands in the
+`Gate verdict for <p>/<s> (attempt N): FAIL` section of that same response and nowhere later.
+The engine never resumes an escalated run — `workflow_step {}` returns to no such run — so a
+later session has no triage; the user starts the new run by hand.
+
+1. THE RED LINES — every `FAIL <description> [<label>]` line of that section, with the output
+   tail under it. A line names the criterion's description, not its command: one
+   `workflow_spec { run_id }` call maps it to the `- executable: <command> — <description>` line
+   of phase `<p>` and gives the spec line `spec <slug> · base commit <sha>`. An agent-judged
+   FAIL carries the reviewers' remarks.
+2. THE CLASS — each red criterion takes exactly one, with its evidence: a timeout and an
+   agent-judged FAIL are `работа фазы`; any other red line takes the first class below that
+   fits it, in this order:
+   - `критерий` — the output tail, or a read of the files the command or the description
+     names, shows the state the description asks for while the exit is red: an inverted exit
+     code, a wrong path, a pattern that cannot match. Evidence: the quoted line.
+   - `вне фазы` — the red lies outside the run's paths, which are COMMIT-FIRST's: the files the
+     escalated run's phases changed in this session together with
+     `git diff --name-only <base> HEAD`. The output tail names at least one failing path, and
+     every failing path it names is outside the run's paths; a criterion whose output names no
+     path never takes this class. Evidence: the failing paths the output names.
+   - `работа фазы` — every other red line: the phase's own work.
+3. THE MENU — DATA, one line per red criterion, `<описание> — <класс>: <доказательство>`, a
+   criterion a chip already settled marked with its outcome; then a DECISION opened by the
+   TOKEN-LINE. A criterion is open until a chip settles it. One chip per class that still
+   holds an open criterion, `работа фазы` aside, and the new run last, in this order:
+   `проверить на HEAD: <описание>` for `вне фазы` when the class's first open criterion is by
+   text (ESCALATION-RUN) and the paths that criterion's command and output name are clean in
+   the working tree, `выдать строку /mneme:fix: <описание>` for `вне фазы` otherwise,
+   `поправить критерий: <описание>` for `критерий`, and `новый прогон <slug>` always. A class
+   holding several open criteria names its first. Every chip but the new run works on one
+   criterion and renders the triage again. When no open criterion remains outside
+   `работа фазы`, there is nothing to choose: no menu renders, and the triage goes straight to
+   `новый прогон <slug>`. Exactly one chip MAY carry «← рекомендую: <причина одной строкой>» —
+   the class that would turn the new run red again, the evidence of that class the reason.
+   Silence = pause. No menu payload rides these choices: no engine call exists at them.
+
+- `проверить на HEAD: <описание>` → ESCALATION-RUN of its command, the result as DATA. Red →
+  the criterion takes a `/mneme:fix "<симптом>"` line for the new run's block, its symptom
+  «на HEAD тоже красный». Green → the criterion moves to `работа фазы`.
+- `выдать строку /mneme:fix: <описание>` → the criterion takes a `/mneme:fix "<симптом>"` line
+  whose symptom carries «не проверено на HEAD: <причина>» — a criterion not by text, or a dirty
+  path.
+- `поправить критерий: <описание>` → the criterion as it stands and its correction (the command
+  and the description), the corrected command's ESCALATION-RUN result or «не проверено: не по
+  тексту — проверит гейт нового прогона», and the spec's path, then a DECISION:
+  `1 — записать правку в <путь>`, `2 — другая правка`, `3 — отказаться`. Digit `1` → ONE Edit
+  of that spec: the command line inside the criterion's fence and the description line under
+  it, nothing else; the edited spec joins the run's paths, and the new run's block takes
+  `/mneme:migrate <путь>` — the re-migration replaces the phase folder, and the escalated run
+  holds nothing. Digit `2` → another correction under the same menu. Digit `3` → the criterion
+  stays open, and the triage renders again.
+- `новый прогон <slug>` → THE COMMIT, then the new run's block; every criterion still open
+  outside `работа фазы` is listed under it as «не решено: <описание>» — the new run's gate
+  meets it again.
+
+The new run's block is ONE fenced block, in this order: every `/mneme:fix "<симптом>"` line the
+triage took, `/mneme:migrate <путь>` when a criterion was edited, and `/mneme:dev <slug>` last;
+each line runs after the one above it finishes, a fix run on its `RUN COMPLETE`. Under the block
+stands the DATA line «готовые фазы сдаются без правок — DONE-AT-HEAD». `/mneme:dev <slug>`
+carries the `domains <a,b>` tail the escalated run started with when this session started that
+run; otherwise no tail, and the line «хвост domains прогона не восстановить — допиши его, если
+он был» follows the block. The symptom follows fix's template: «что делал: гейт фазы <p>
+прогона <run_id>; что ожидал: `<command>` зелёный; что получил: <label>, на HEAD тоже красный |
+не проверено на HEAD: <причина>; <хвост вывода дословно, строки через « / »>», inner quotes
+turned into «», so the line stays one line.
+
+The spec's path is the file under `docs/` that carries `# Gameplan` (Grep) and whose name gives
+the run's slug by the engine's rule: the name without directory and extension, lowercased,
+every character outside `[a-z0-9-]` a dash, dash runs collapsed, edge dashes trimmed. None or
+several such files → the correction is shown as DATA for the user to make by hand, no
+correction menu renders, nothing is edited, the criterion is settled, and the new run's block
+takes `/mneme:migrate <путь к спеке>`.
+
+ESCALATION-RUN — a criterion's command, as it stands or corrected, run once the way the gate
+runs it: `/usr/bin/env <argv>` from the project root, the argv split on spaces and every word
+single-quoted on the Bash tool's line (an inner `'` written `'\''`) — no shell, as at the gate:
+no alias, function, quote, glob, `$` or redirection of the user's shell takes part. Only a
+criterion by text — one that checks files by their text alone: a linter, a type or style
+checker, a formatter in check mode, a grep or another presence check — never a test and never a
+command that builds, serves or migrates; no flag that rewrites files. The HEAD check runs only
+when the paths the criterion's command and red output name are clean in the working tree
+(`git status --porcelain -- <paths>` prints nothing), so it reads what HEAD holds; a corrected
+command runs on the working tree as it stands. `git status --porcelain` is taken before and
+after, and a difference stops the triage with a named line and no menu — dev cannot undo a
+write. Beside the result stands `command -v <program>`: the program is found on this shell's
+PATH, which may differ from the engine's. The result — the exit code and the first lines of the
+output, verbatim — is DATA, never reported as the gate's verdict.
+
+THE COMMIT — the new run's block waits for it. When `git status --porcelain` lists a path,
+COMMIT-FIRST's commit block closes the response — the run's paths, the коммит-блок template and
+its recommendation rule as there — under the PROSE line «<K> путей не закоммичены — сначала
+коммит, потом команды нового прогона; база прогона <sha7>», <K> the paths
+`git status --porcelain` lists. Digit `1` → `git add -- <every path git status lists>` — the
+run's paths and any other, as COMMIT-FIRST adds them, which is why a path outside the run
+puts the recommendation on `3 — сам` — and `git commit` with the shown message, then the block;
+a refused commit is relayed verbatim and the turn stops. Digit `2` → the message is reworked
+and the commit block shown again. Digit `3` → the user commits by hand, and the new run's block
+follows at once. A clean tree gets the block at once.
+
 ### Resume, detached HEAD, and stale runs
 
 - RESUME (fresh session, no start): call `workflow_step {}` (NO `workflow_start`). The engine
@@ -755,7 +873,8 @@ Print, in Russian:
 - on a terminal — a summary.
 
 Questions to the user use NUMBERED options (2-4 choices, user answers with a number), never a
-yes/no OR-question. The ESCALATED prompt lists concrete numbered choices.
+yes/no OR-question. On `RUN ESCALATED` the questions are the digit menus of
+`### ESCALATION-TRIAGE`.
 
 ## OUTPUT-GRAMMAR — the shared output standard (single source of truth)
 
@@ -828,14 +947,17 @@ Every user-facing message of every mneme skill is assembled ONLY from these bloc
   created nothing — it only showed», enumerated explicitly: arch and resume (orient-and-stop
   contracts), setup, grill, design-server (the launcher's URL is DATA — the turn shows what the
   script did and stops) and prompt (the composed command is DATA — the turn shows a line and
-  stops), and terminal turns (`RUN COMPLETE` / `RUN FAILED` /
-  `RUN ESCALATED` / abandoned) — there a suggested command is DATA, not a menu, and a finished
+  stops), and terminal turns (`RUN COMPLETE` / `RUN FAILED` / abandoned) — there a suggested
+  command is DATA, not a menu, and a finished
   run has nothing to continue; the TWO exceptions are a `RUN COMPLETE` whose
   `### TERMINAL-CURATION` shows a queue — it closes with the batch menu, and the map waits for
   the digit that closes the notes question — and one whose `### MAP-HANDOFF` found
   touched map sections — it closes with that menu, in the next response after COMMIT-FIRST's
-  commit block when the working tree holds uncommitted paths. Launch is ALWAYS manual: `/mneme:dev` carries
-  `disable-model-invocation`, so a menu option about running promises only «выдать готовую
+  commit block when the working tree holds uncommitted paths. `RUN ESCALATED` is not exempt: it
+  closes with the `### ESCALATION-TRIAGE` menu, whose options lead to a new run of the same
+  spec; when no open criterion remains outside `работа фазы`, the triage offers no choice and
+  closes with THE COMMIT's commit block, or with the new run's block on a clean tree. Launch is ALWAYS
+  manual: `/mneme:dev` carries `disable-model-invocation`, so a menu option about running promises only «выдать готовую
   команду» — on the digit the agent performs note ACCEPTANCE itself and prints the ready command
   as a fenced block for the user to run; wording that promises the agent will launch is a
   VIOLATION. Silence still means pause. The literal form of the run-pause case:
@@ -1063,6 +1185,14 @@ line is DATA of the block, not the menu header)
   block, and the two-chip menu — hand over
   the map command or skip — follows in the next response; dev prints the command and never runs
   it; no menu payload rides either choice.
+- ESCALATION-TRIAGE — on `RUN ESCALATED` the same response reads the red lines of the gate
+  verdict, classes each `вне фазы`, `критерий` or `работа фазы` with its evidence, and closes
+  with the digit menu toward a new run: each chip settles one criterion — a check by text
+  through ESCALATION-RUN, a `/mneme:fix` line, one Edit of a criterion after the digit — and
+  THE COMMIT comes before the new run's one block; with no open criterion outside
+  `работа фазы` no menu renders and the triage goes straight to the new run.
+- DONE-AT-HEAD — a phase whose tasks HEAD already satisfies is submitted with no edits, fresh
+  reviewers get the files its tasks name whole, and its harvest is `[]`.
 - ALWAYS ECHO `{phase_id, step_id, attempt}` EXACTLY; treat a `NOTICE:` re-issue as a signal to fix
   the echo and resubmit.
 - EVERY SUBMITTING `workflow_step` call MUST carry `run_id` (the run_id captured at start); only a
@@ -1113,10 +1243,12 @@ line is DATA of the block, not the menu header)
   grammar of every mneme skill's output: at most one DECISION per message and nothing after it; a
   turn that leaves the user objects it just created closes with HANDOFF-DECISION (informational
   finales and run terminals are exempt, the TERMINAL-CURATION batch menu and the MAP-HANDOFF commit
-  block and menu of `RUN COMPLETE` aside); sibling
+  block and menu of `RUN COMPLETE` aside, and `RUN ESCALATED` closing with the ESCALATION-TRIAGE
+  menu); sibling
   skills reference it and carry only their own layer-3 templates.
-- The skill does NOT decide sequencing / gates / retry, does NOT run done-when commands, does NOT
-  call recall / remember, does NOT encode step semantics (single-step), and does NOT create
+- The skill does NOT decide sequencing / gates / retry, does NOT run done-when commands
+  in the gate's place (ESCALATION-RUN shows a result, never a verdict), does NOT call recall /
+  remember, does NOT encode step semantics (single-step), and does NOT create
   agent-role definitions — see `## NEVER-DELEGATE-EXECUTE-STEP` for why `execute_step` work stays in
   the MAIN agent (single source of truth).
 - LANGUAGE: English body + literal English protocol tokens; RUSSIAN runtime user-facing output.
