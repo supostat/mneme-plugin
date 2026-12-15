@@ -59,7 +59,7 @@ finished run (`### RUN-SPEC`). dev's MAP-HANDOFF finale prints it after `RUN COM
   calls an engine tool and never writes anything.
 - Read / Grep: YES — the main agent reads a cluster's files only to judge a draft (does the claimed
   entry point exist, which neighbour is the right merge target), the path of a stored anchor only
-  to learn whether its file still exists (STORED-ANCHORS), and the project's `docs/` specs for
+  to learn whether that path still exists (STORED-ANCHORS), and the project's `docs/` specs for
   flows. Reading to REWRITE a draft by hand is not this skill's job: a draft the main agent
   disagrees with is re-spawned with the objection, or rejected.
 - Write / Edit: FORBIDDEN — the map lives in the corpus, and the project tree is never touched.
@@ -226,7 +226,7 @@ in this FIXED order:
    duplicates. With no «предыдущая версия», terms start from `draft.terms` and add only names the
    reading surfaced; anchors start from `draft.anchors` — up to 5 key files may be added, a
    directory is never removed. A section re-described under STORED-ANCHORS keeps what it stored:
-   anchors start from the stored anchors, and a stored anchor leaves only when its file no longer
+   anchors start from the stored anchors, and a stored anchor leaves only when its path no longer
    exists — a file that moved off it may take its place; the stored key files count toward the 5,
    so a section holding 5 or more keeps them and adds none; terms start from the stored terms,
    then the names the reading surfaced, at most 24 in that order — a stored term the code no
@@ -255,11 +255,13 @@ Step 0 lines or the id of a cluster of this pass. A draft naming any other id is
 with the objection — the wrong id, and the section that covers the file taken or
 `## Открытые вопросы` when none does; a second miss is reported as
 «черновик не прошёл проверку зависимостей» and the cluster is skipped — never renamed by hand.
-A re-described section is checked by STORED-ANCHORS: every stored anchor whose file still exists
-— the main agent Reads its path — stands among the draft's anchors. A draft that lost one is
-re-spawned ONCE with the objection naming the anchors it lost; a second miss is reported as
-«черновик потерял якоря раздела» and the cluster is skipped, its stored section left as it was —
-a lost anchor is never put back by hand.
+A re-described section is checked by STORED-ANCHORS: every stored anchor whose path still exists
+— the main agent Reads its path — stands among the draft's anchors. A stored anchor is
+dead only when Read answers that its path does not exist: any other
+answer, an error that names a directory (EISDIR) included, means the path exists. A draft that
+lost a live one is re-spawned ONCE with the objection naming the anchors it lost; a second
+miss is reported as «черновик потерял якоря раздела» and the cluster is skipped, its stored
+section left as it was — a lost anchor is never put back by hand.
 
 ### Step 3: flows — drafted by the main agent, from the edges and the specs
 
@@ -491,7 +493,7 @@ Print user-facing text in Russian; keep engine/protocol tokens (`map_list`, `map
   that id in a code span; VALIDATE re-spawns a draft naming any other id once with the objection,
   then skips it as «черновик не прошёл проверку зависимостей» — never renamed by hand.
 - STORED-ANCHORS — a re-described section keeps what it stored: the describer starts from its
-  anchors and terms, a stored anchor leaves only with its file, and VALIDATE re-spawns a draft
+  anchors and terms, a stored anchor leaves only with its path, and VALIDATE re-spawns a draft
   that lost a live one once with the objection, then skips it as «черновик потерял якоря раздела»
   — never put back by hand.
 - RUN-SPEC — `run <run_id>` is an UPDATE plus the finished run's spec: `diary_facts` once, and
