@@ -6,11 +6,16 @@
 // an anchor in its rule must go red although its twin remains elsewhere. Anchors that wrap in the
 // skill text are broken by a fragment that stands on one line. The «split into the next item»
 // mutations open a list item inside a rule: the paragraph still holds the clause, the rule's own
-// item does not, so they prove that (t1), (t2), (t3) and (t6) read the item. The place mutations
-// swap the whole HARVEST-ADDRESSES item with each neighbour, `- Do the phase work` and `- Submit`,
-// put a copy of one of the three items on the wrong side while the original stays, rename each
-// neighbour and push Submit out of the branch behind a heading, so the order check goes red on a
-// moved item or copy and names a lost neighbour instead of passing without it.
+// item does not, so they prove that (t1), (t2), (t3), (t6) and (t7) read the item. The place
+// mutations swap the whole HARVEST-ADDRESSES item with each neighbour, `- Do the phase work` and
+// `- Submit`, put a copy of one of the three items on the wrong side while the original stays,
+// rename each neighbour and push Submit out of the branch behind a heading, so the order check
+// goes red on a moved item or copy and names a lost neighbour instead of passing without it. The
+// adjacency mutations put a foreign item, a second copy of HARVEST-ADDRESSES or a paragraph between
+// blank lines right before Submit, where the order holds and only the `- Submit` item right after
+// HARVEST-ADDRESSES goes red. The grant mutations reword each of the six restrictions of dev's
+// `- Edit / Write / Bash / Grep:` item, and one splits the calls outside the phase work into the
+// next item.
 
 const dev = 'plugin/skills/dev/SKILL.md';
 const diary = 'plugin/skills/diary/SKILL.md';
@@ -45,6 +50,10 @@ const submitItem = [
 ].join('\n');
 const harvestAddressesOutOfPlace =
   'dev: HARVEST-ADDRESSES does not stand between the `- Do the phase work` item and the `- Submit` item of the execute_step branch';
+const submitNotNextToHarvestAddresses =
+  'dev: the `- Submit` item does not follow the `- HARVEST-ADDRESSES —` item directly in the execute_step branch';
+const workGrant = /^- Edit \/ Write \/ Bash \/ Grep:/m;
+const workGrantSaysNot = (anchor) => `dev: the Edit / Write / Bash / Grep permission does not say «${anchor}»`;
 
 const verifyBeforeAcceptAnchorBreaks = (skill, file) => [
   {
@@ -306,6 +315,86 @@ export const mutations = [
     find: '- Do the phase work by role',
     replace: '- Work the phase by role',
     expect: 'dev: the execute_step branch has no `- Do the phase work` item — the place of HARVEST-ADDRESSES cannot be checked',
+  },
+  {
+    label: 'a foreign item stands between HARVEST-ADDRESSES and the Submit item',
+    file: dev,
+    within: harvestAddresses,
+    find: harvestAddressesItem + submitItem,
+    replace: harvestAddressesItem + '- NOTE — the harvest reads the addresses back.\n' + submitItem,
+    expect: submitNotNextToHarvestAddresses,
+  },
+  {
+    label: 'a second copy of HARVEST-ADDRESSES stands right after the original, both before Submit',
+    file: dev,
+    within: harvestAddresses,
+    find: harvestAddressesItem + submitItem,
+    replace: harvestAddressesItem + harvestAddressesItem + submitItem,
+    expect: submitNotNextToHarvestAddresses,
+  },
+  {
+    label: 'a paragraph between blank lines stands between HARVEST-ADDRESSES and the Submit item',
+    file: dev,
+    within: harvestAddresses,
+    find: harvestAddressesItem + submitItem,
+    replace: harvestAddressesItem + '\nThe harvest reads the addresses back.\n\n' + submitItem,
+    expect: submitNotNextToHarvestAddresses,
+  },
+  {
+    label: 'the work grant opens Edit, Write, Bash and Grep to the harvest',
+    file: dev,
+    within: workGrant,
+    find: "YES, but ONLY as the `execute_step` branch's phase work",
+    replace: "YES, also as the harvest's work",
+    expect: workGrantSaysNot("YES, but ONLY as the `execute_step` branch's phase work"),
+  },
+  {
+    label: 'the work grant lets the agent reconstruct a directive',
+    file: dev,
+    within: workGrant,
+    find: 'NEVER to reconstruct',
+    replace: 'Also to reconstruct',
+    expect: workGrantSaysNot("NEVER to reconstruct a directive's instruction"),
+  },
+  {
+    label: 'the work grant allows substituting the verdict',
+    file: dev,
+    within: workGrant,
+    find: 'what is FORBIDDEN is SUBSTITUTING',
+    replace: 'what is ALLOWED is SUBSTITUTING',
+    expect: workGrantSaysNot('what is FORBIDDEN is SUBSTITUTING the verdict'),
+  },
+  {
+    label: "the work grant lets the agent's own run decide the phase",
+    file: dev,
+    within: workGrant,
+    find: "only the engine's `Gate verdict for …` decides",
+    replace: "the engine's `Gate verdict for …` or your own run decides",
+    expect: workGrantSaysNot("only the engine's `Gate verdict for …` decides PASS / FAIL"),
+  },
+  {
+    label: "the work grant lets the agent report its run as the gate's outcome",
+    file: dev,
+    within: workGrant,
+    find: 'so never report your own',
+    replace: 'so you may report your own',
+    expect: workGrantSaysNot("never report your own run as the gate's outcome"),
+  },
+  {
+    label: 'the work grant opens the list of calls outside the phase work',
+    file: dev,
+    within: workGrant,
+    find: 'Outside phase work Bash runs only',
+    replace: 'Outside phase work Bash runs also',
+    expect: workGrantSaysNot('Outside phase work Bash runs only'),
+  },
+  {
+    label: 'the calls outside the phase work split into the next item',
+    file: dev,
+    within: workGrant,
+    find: 'outcome. Outside phase work Bash runs only',
+    replace: 'outcome.\n- Outside phase work Bash runs only',
+    expect: workGrantSaysNot('Outside phase work Bash runs only'),
   },
   {
     label: 'ONE-MUTATION-PER-RUN loses its bullet name',

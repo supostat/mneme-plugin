@@ -3,7 +3,10 @@
 // clause of every area of dev's ESCALATION-TRIAGE section, one per renamed opening and one for the
 // order of the classes, then the terminal item, the retired chip and prompt, HANDOFF-DECISION, the
 // Permissions grants, the DONE-AT-HEAD item with REVIEW-SPAWN, and the Rules, MENU-CONTEXT and
-// Output format mentions.
+// Output format mentions. The place of DONE-AT-HEAD after Submit is broken in the four shapes of
+// an order check: the two items swapped, a copy of either one beyond the other with the original
+// kept, Submit renamed, and Submit moved past the `### REVIEW-SPAWN` heading while DONE-AT-HEAD
+// stays in the branch, so the check reads the branch, not the file.
 
 const dev = 'plugin/skills/dev/SKILL.md';
 const saysNot = (area, anchor) => `dev: ${area} of ESCALATION-TRIAGE does not say «${anchor}»`;
@@ -60,6 +63,34 @@ const bashPermission = /^- Edit \/ Write \/ Bash \/ Grep:/m;
 const bashSaysNot = (anchor) => `dev: the Edit / Write / Bash / Grep permission does not say «${anchor}»`;
 const doneAtHead = /^- DONE-AT-HEAD — a phase whose tasks the code at HEAD/m;
 const doneAtHeadSaysNot = (anchor) => `dev: the DONE-AT-HEAD item of the execute_step branch does not say «${anchor}»`;
+const submitItem = [
+  '- Submit `workflow_step { run_id, step_result: { phase_id, step_id, attempt, outcome: "success" | "failure" } }`',
+  '  — carry `run_id` and echo the three ids exactly. `step_result` and `harvest_artifacts` are',
+  '  MUTUALLY EXCLUSIVE.',
+  '',
+].join('\n');
+const doneAtHeadItem = [
+  "- DONE-AT-HEAD — a phase whose tasks the code at HEAD already satisfies (a new run's phase",
+  '  whose work an escalated run already committed) is submitted as a success with NO edits: read',
+  '  the files its tasks name, find every task done, and submit — never rework it. Its reviewers',
+  '  (`### REVIEW-SPAWN`) are spawned fresh and get, in place of the empty diff, the files its tasks',
+  '  name, whole; its harvest is `[]` with the usual `used_notes` declaration — the escalated run',
+  '  harvested that work already. A retry after its red gate is ordinary phase work.',
+  '',
+].join('\n');
+const finalStepItem = [
+  '- FINAL-STEP note: on a final-step SUCCESS the engine ITSELF runs the done-when gate commands — the',
+  '  GATE verdict, not the submission, becomes the real outcome. When the done-when block says "Do not',
+  '  send agent_votes" (ZERO agent-judged criteria — e.g. from-spec / converter graphs, all executable),',
+  '  NEVER send `agent_votes`. When it DOES carry agent-judged / review criteria, run',
+  '  `### REVIEW-SPAWN` and send `agent_votes` with the success. (`agent_votes` only ever rides with a',
+  '  final-step success.)',
+  '',
+].join('\n');
+const reviewSpawnHeading = '### REVIEW-SPAWN — reviewers on agent-judged criteria only\n\n';
+const doneAtHeadOutOfPlace = 'dev: DONE-AT-HEAD does not stand after every `- Submit` item of the execute_step branch';
+const submitMissingForDoneAtHead =
+  'dev: the execute_step branch has no `- Submit` item — the place of DONE-AT-HEAD cannot be checked';
 
 export const guard = ['node', 'scripts/check-skill-handoff.mjs'];
 
@@ -344,6 +375,42 @@ export const mutations = [
     replace: 'A retry after its red gate is submitted the same way.',
     within: doneAtHead,
     expect: doneAtHeadSaysNot('A retry after its red gate is ordinary phase work'),
+  },
+  {
+    label: 'dev: DONE-AT-HEAD and the Submit item swap places',
+    file: dev,
+    find: submitItem + doneAtHeadItem,
+    replace: doneAtHeadItem + submitItem,
+    expect: doneAtHeadOutOfPlace,
+  },
+  {
+    label: 'dev: a copy of DONE-AT-HEAD stands before the Submit item, the original kept',
+    file: dev,
+    find: submitItem + doneAtHeadItem,
+    replace: doneAtHeadItem + submitItem + doneAtHeadItem,
+    expect: doneAtHeadOutOfPlace,
+  },
+  {
+    label: 'dev: a copy of the Submit item stands after DONE-AT-HEAD, the original kept',
+    file: dev,
+    within: doneAtHead,
+    find: doneAtHeadItem,
+    replace: doneAtHeadItem + submitItem,
+    expect: doneAtHeadOutOfPlace,
+  },
+  {
+    label: 'dev: the Submit item of the execute_step branch is renamed',
+    file: dev,
+    find: '- Submit `workflow_step',
+    replace: '- Send `workflow_step',
+    expect: submitMissingForDoneAtHead,
+  },
+  {
+    label: 'dev: the Submit item moves past the REVIEW-SPAWN heading, DONE-AT-HEAD left in the branch',
+    file: dev,
+    find: submitItem + doneAtHeadItem + finalStepItem + '\n' + reviewSpawnHeading,
+    replace: doneAtHeadItem + finalStepItem + '\n' + reviewSpawnHeading + submitItem + '\n',
+    expect: submitMissingForDoneAtHead,
   },
   {
     label: 'dev: REVIEW-SPAWN hands a DONE-AT-HEAD phase the empty diff',
