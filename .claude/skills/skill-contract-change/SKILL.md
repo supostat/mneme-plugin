@@ -40,7 +40,11 @@ notes of step 1; this recipe is the order, not a copy.
    whole across a line break; one that compares raw text needs the marker whole on one line. A
    Rules line opened like the item (`- NAME —`) is the item's twin: the check reads the item in
    its section, and the mutation carries `within`. After re-wrapping lines, `grep -n '^NAME'` for
-   every name a check opens a paragraph with: no wrapped line may start with it.
+   every name a check opens a paragraph with: no wrapped line may start with it. A marker a
+   guard builds from a module, a literal joined from its argv, is matched as a whole code span,
+   backticks included (`codeSpanOf` in `scripts/check-skill-handoff.mjs`): a module cut short is
+   still a substring of the longer literal the skill states, so its mutation shortens the module,
+   not the skill text.
 5. **Mutations.** `scripts/guard-mutations/<guard>-<section>.mjs` after the example
    `scripts/guard-mutations/check-skill-handoff-r4.mjs`, one mutation per break the check claims
    to catch, an end-to-end check that reads skill text included, then
@@ -51,7 +55,10 @@ notes of step 1; this recipe is the order, not a copy.
    A check that compares a replica with its owner and names where they differ gets two shapes of
    mutation: one changes a word, one cuts the replica short of its last words, its `expect`
    naming the owner's missing words. No word change reaches the branch where the replica is a
-   prefix of the owner.
+   prefix of the owner. A mutation of an end-to-end check that runs a command keeps the command
+   valid and changes what it prints: `--name-only` gains `--diff-filter=A`, it does not become
+   `--name-status`. A command that fails stops the guard before its checks run, and the prover
+   reports it as red for another reason.
 6. **Review.** The reviewer gets the diff, the checklist of what the check claims and probes of
    the real module — never the recall bundle. Inside `/mneme:dev` a reviewer is spawned only for
    an agent-judged criterion of the phase (dev's REVIEW-SPAWN), so the spec gives the phase one
