@@ -6,7 +6,11 @@
 // an anchor in its rule must go red although its twin remains elsewhere. Anchors that wrap in the
 // skill text are broken by a fragment that stands on one line. The «split into the next item»
 // mutations open a list item inside a rule: the paragraph still holds the clause, the rule's own
-// item does not, so they prove that (t1), (t2), (t3) and (t6) read the item.
+// item does not, so they prove that (t1), (t2), (t3) and (t6) read the item. The place mutations
+// swap the whole HARVEST-ADDRESSES item with each neighbour, `- Do the phase work` and `- Submit`,
+// put a copy of one of the three items on the wrong side while the original stays, rename each
+// neighbour and push Submit out of the branch behind a heading, so the order check goes red on a
+// moved item or copy and names a lost neighbour instead of passing without it.
 
 const dev = 'plugin/skills/dev/SKILL.md';
 const diary = 'plugin/skills/diary/SKILL.md';
@@ -18,6 +22,29 @@ const verifyBeforeAccept = /^- VERIFY-BEFORE-ACCEPT\b/m;
 const devBoundaryCurationRule = /^- SOFT-NONSTOP\b/m;
 const diaryReadGrant = /^- Read \/ Grep: ONLY\b/m;
 const diaryFinaleRule = /^- FINALE = HANDOFF-DECISION\b/m;
+
+const phaseWorkItem = [
+  '- Do the phase work by role + intent + tasks, reading ONLY from the directive payload. Read / Edit',
+  '  / Write / Bash / Grep are for DOING the work, NOT for re-fetching the instruction — never re-read',
+  '  a file to reconstruct the task.',
+  '',
+].join('\n');
+const harvestAddressesItem = [
+  '- HARVEST-ADDRESSES — the last act of the phase work, after its last edit and',
+  '  before the `step_result`, is `grep -n` for every `file:line` a harvest artifact will cite:',
+  '  the harvest runs no Bash and no Grep (OBSERVED-CLAIMS), so an address not taken here is',
+  '  looked for by Read alone. Live episode: run 221b3a1d — the addresses were taken by',
+  '  `grep -n` after `DIRECTIVE: harvest`, against that ban.',
+  '',
+].join('\n');
+const submitItem = [
+  '- Submit `workflow_step { run_id, step_result: { phase_id, step_id, attempt, outcome: "success" | "failure" } }`',
+  '  — carry `run_id` and echo the three ids exactly. `step_result` and `harvest_artifacts` are',
+  '  MUTUALLY EXCLUSIVE.',
+  '',
+].join('\n');
+const harvestAddressesOutOfPlace =
+  'dev: HARVEST-ADDRESSES does not stand between the `- Do the phase work` item and the `- Submit` item of the execute_step branch';
 
 const verifyBeforeAcceptAnchorBreaks = (skill, file) => [
   {
@@ -144,6 +171,14 @@ export const mutations = [
     expect: 'dev: OBSERVED-CLAIMS does not say «its addresses come from HARVEST-ADDRESSES»',
   },
   {
+    label: 'OBSERVED-CLAIMS lets the harvest look for a moved line by Grep',
+    file: dev,
+    within: observedClaims,
+    find: 'found by Read near',
+    replace: 'found by Grep near',
+    expect: 'dev: OBSERVED-CLAIMS does not say «is found by Read near its old address»',
+  },
+  {
     label: 'OBSERVED-CLAIMS: a clause split into the next list item no longer counts',
     file: dev,
     within: observedClaims,
@@ -204,6 +239,73 @@ export const mutations = [
     find: 'after its last edit and',
     replace: 'after its last edit.\n- And',
     expect: 'dev: HARVEST-ADDRESSES does not say «before the `step_result`»',
+  },
+  {
+    label: 'HARVEST-ADDRESSES lets the harvest run Grep',
+    file: dev,
+    within: harvestAddresses,
+    find: 'the harvest runs no Bash and no Grep',
+    replace: 'the harvest runs no Bash',
+    expect: 'dev: HARVEST-ADDRESSES does not say «the harvest runs no Bash and no Grep»',
+  },
+  {
+    label: 'HARVEST-ADDRESSES moves after the Submit item',
+    file: dev,
+    within: harvestAddresses,
+    find: harvestAddressesItem + submitItem,
+    replace: submitItem + harvestAddressesItem,
+    expect: harvestAddressesOutOfPlace,
+  },
+  {
+    label: 'HARVEST-ADDRESSES moves before the phase work item',
+    file: dev,
+    find: phaseWorkItem + harvestAddressesItem,
+    replace: harvestAddressesItem + phaseWorkItem,
+    expect: harvestAddressesOutOfPlace,
+  },
+  {
+    label: 'a copy of HARVEST-ADDRESSES stands after the Submit item, the original kept',
+    file: dev,
+    within: harvestAddresses,
+    find: harvestAddressesItem + submitItem,
+    replace: harvestAddressesItem + submitItem + harvestAddressesItem,
+    expect: harvestAddressesOutOfPlace,
+  },
+  {
+    label: 'a copy of the phase work item stands after HARVEST-ADDRESSES',
+    file: dev,
+    within: harvestAddresses,
+    find: harvestAddressesItem + submitItem,
+    replace: harvestAddressesItem + phaseWorkItem + submitItem,
+    expect: harvestAddressesOutOfPlace,
+  },
+  {
+    label: 'a copy of the Submit item stands before HARVEST-ADDRESSES',
+    file: dev,
+    find: phaseWorkItem + harvestAddressesItem,
+    replace: phaseWorkItem + submitItem + harvestAddressesItem,
+    expect: harvestAddressesOutOfPlace,
+  },
+  {
+    label: 'the Submit item falls out of the execute_step branch behind a new heading',
+    file: dev,
+    find: '- Submit `workflow_step',
+    replace: '### Submission\n\n- Submit `workflow_step',
+    expect: 'dev: the execute_step branch has no `- Submit` item — the place of HARVEST-ADDRESSES cannot be checked',
+  },
+  {
+    label: 'the Submit item of the execute_step branch is renamed',
+    file: dev,
+    find: '- Submit `workflow_step',
+    replace: '- Send `workflow_step',
+    expect: 'dev: the execute_step branch has no `- Submit` item — the place of HARVEST-ADDRESSES cannot be checked',
+  },
+  {
+    label: 'the phase work item of the execute_step branch is renamed',
+    file: dev,
+    find: '- Do the phase work by role',
+    replace: '- Work the phase by role',
+    expect: 'dev: the execute_step branch has no `- Do the phase work` item — the place of HARVEST-ADDRESSES cannot be checked',
   },
   {
     label: 'ONE-MUTATION-PER-RUN loses its bullet name',
