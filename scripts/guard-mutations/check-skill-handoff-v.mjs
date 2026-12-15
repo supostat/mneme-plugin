@@ -24,6 +24,8 @@ const runSpecAnchorBreak = (anchor, find, replace, all = false) => ({
 });
 
 const untrackedListing = 'git ls-files --others --exclude-standard';
+const untrackedListingSpan = `\`${untrackedListing}\``;
+const diffSinceSpan = '`git diff --name-only <commit>`';
 const mapHandoffDiffSteps = /^3\. map's own diff rule/m;
 const commitFirst = /^COMMIT-FIRST\b/m;
 const commitWait = /^COMMIT-WAIT\b/m;
@@ -75,11 +77,11 @@ export const mutations = [
     expect: 'dev: no `### MAP-HANDOFF` section',
   },
   mapHandoffAnchorBreak(
-    'git diff --name-only <commit>',
+    diffSinceSpan,
     '`git diff --name-only <commit>` — that commit',
     '`git diff --name-only` — that commit',
   ),
-  { ...mapHandoffAnchorBreak(untrackedListing, untrackedListing, 'git ls-files --others'), within: mapHandoffDiffSteps },
+  { ...mapHandoffAnchorBreak(untrackedListingSpan, untrackedListing, 'git ls-files --others'), within: mapHandoffDiffSteps },
   { ...mapHandoffAnchorBreak('git diff --name-only HEAD', 'git diff --name-only HEAD', 'git status'), within: mapHandoffDiffSteps },
   { ...mapHandoffAnchorBreak('(не закоммичен)', '(не закоммичен)', '(изменён)'), all: true },
   { ...mapHandoffAnchorBreak('(новый)', '(новый)', '(добавлен)'), all: true },
@@ -206,8 +208,8 @@ export const mutations = [
     replace: 'after the',
     expect: 'dev: HANDOFF-DECISION does not name COMMIT-FIRST',
   },
-  mapStepOneAnchorBreak('git diff --name-only <commit>', 'git diff --name-only <commit>', 'git diff --name-only'),
-  mapStepOneAnchorBreak(untrackedListing, untrackedListing, 'git ls-files --others'),
+  mapStepOneAnchorBreak(diffSinceSpan, 'git diff --name-only <commit>', 'git diff --name-only'),
+  mapStepOneAnchorBreak(untrackedListingSpan, untrackedListing, 'git ls-files --others'),
   mapStepOneAnchorBreak('`uncommitted_files`', '`uncommitted_files`', '`pending_files`'),
   {
     label: 'dev: MAP-HANDOFF goes back to <commit>..HEAD',
@@ -229,7 +231,7 @@ export const mutations = [
     within: /^- Edit \/ Write \/ Bash \/ Grep:/m,
     find: untrackedListing,
     replace: 'git ls-files',
-    expect: `dev: Permissions do not grant «${untrackedListing}»`,
+    expect: `dev: Permissions do not grant «${untrackedListingSpan}»`,
   },
   {
     label: 'map: Permissions drop the untracked listing',
@@ -237,7 +239,29 @@ export const mutations = [
     within: /^- Bash: /m,
     find: untrackedListing,
     replace: 'git ls-files',
-    expect: `map: Permissions do not grant «${untrackedListing}»`,
+    expect: `map: Permissions do not grant «${untrackedListingSpan}»`,
+  },
+  {
+    label: "dev: Permissions drop the diff-stat read of COMMIT-FIRST's commit block",
+    file: dev,
+    within: /^- Edit \/ Write \/ Bash \/ Grep:/m,
+    find: '(`git diff --stat HEAD`) when it renders',
+    replace: '(`git diff HEAD`) when it renders',
+    expect: 'dev: Permissions do not grant «`git diff --stat HEAD`»',
+  },
+  {
+    label: 'the shared diff rule changes a command the skills keep stating',
+    file: 'scripts/map-diff-rule.mjs',
+    find: "'--name-only'",
+    replace: "'--name-status'",
+    expect: 'dev: MAP-HANDOFF does not say «`git diff --name-status <commit>`»',
+  },
+  {
+    label: 'the shared untracked listing drops a flag, a prefix of what the skills state',
+    file: 'scripts/map-diff-rule.mjs',
+    find: ", '--exclude-standard'",
+    replace: '',
+    expect: 'dev: MAP-HANDOFF does not say «`git ls-files --others`»',
   },
   {
     label: 'map: the COMMIT-WAIT paragraph loses its name',

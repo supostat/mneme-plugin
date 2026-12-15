@@ -87,12 +87,14 @@
 //       definition at a line start, its paragraph deriving a tool's self-test cases from its rules
 //       «one to one» and naming the rule «without a case», and Step 6 comparing both lists;
 //       (s2) the `**SUFFICIENCY-RUN-RULE` definition at a line start inside Step 3, its paragraph
-//       marking an unrun claim «не проверено» and «never a reason to reject»; (s3) the fan
+//       marking an unrun claim «не проверено» and «never a reason to reject» and repeating the
+//       carve-out's limits «no flag or step that writes» and «no network»; (s3) the fan
 //       template's option carrying the «Проверка довода» field; (s4) the choice decision note
-//       keeping the mark; (s5) Permissions granting the run as a Bash carve-out, still saying
-//       «any other Bash stays FORBIDDEN», with no stale «ONE carve-out». Each rule closes a live
-//       hole: a self-test whose cases skipped four of its tool's rules, a fan that rejected an
-//       option on a reading of one function the real run then contradicted.
+//       keeping the mark; (s5) Permissions granting the run as a Bash carve-out with the same two
+//       limits, still saying «any other Bash stays FORBIDDEN», with no stale «ONE carve-out».
+//       (s2) and (s5) compare after normalize, as (w) does. Each rule closes a live hole: a
+//       self-test whose cases skipped four of its tool's rules, a fan that rejected an option on a
+//       reading of one function the real run then contradicted.
 //   (t) HARVEST EVIDENCE — dev's two harvest rules stand where they act and the check before an
 //       accept recommendation stands in both curations that stage notes of their own. (t1) the
 //       `- OBSERVED-CLAIMS` bullet inside the harvest branch: an artifact «states only what THIS
@@ -135,8 +137,12 @@
 //       for edits beside the run, the run's base from `workflow_spec { run_id }` with its committed
 //       paths `git diff --name-only <base> HEAD`, the paths dirty before the start left to the
 //       human — and HANDOFF-DECISION names it; (v6) map's
-//       Step 1 states the diff rule dev replicates (both literals and `uncommitted_files`), neither
-//       skill keeps the old `<commit>..HEAD`, and both Permissions grant the untracked listing;
+//       Step 1 states the diff rule dev replicates (both literals, taken from
+//       scripts/map-diff-rule.mjs, which check-map-handoff-flow runs, and `uncommitted_files`),
+//       neither skill keeps the old `<commit>..HEAD`, both Permissions items grant the untracked
+//       listing, and dev's item grants COMMIT-FIRST's read-only `git diff --stat HEAD`; these
+//       commands are pinned in (v1) and (v6) as whole code spans, so a literal the module shortens
+//       goes red;
 //       (v7) map's Step 1 carries the COMMIT-WAIT paragraph, the finale counts «ждёт коммита <W>»
 //       and Rules carry its bullet; (v8) map's Step 1 carries the COVERED-SKIP paragraph, which
 //       re-describes a covered cluster by the diff of its own section's commit, «never the union»,
@@ -268,6 +274,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { DIFF_RULE_LITERALS, UNTRACKED_LISTING_LITERAL } from './map-diff-rule.mjs';
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const skillText = (name) => readFileSync(join(repoRoot, 'plugin', 'skills', name, 'SKILL.md'), 'utf8');
@@ -630,6 +637,7 @@ const paragraphOpenedBy = (text, opening) => {
   return start === -1 ? null : text.slice(start).split(/\n\s*\n/)[0];
 };
 const commandPattern = (name) => new RegExp(`/mneme:${name}(?![a-z0-9-])`);
+const codeSpanOf = (literal) => `\`${literal}\``;
 const codeSpans = (text) => [...text.matchAll(/`([^`\n]+)`/g)].map(([, span]) => span);
 const leadingCommandOf = (span) => span.match(/^\/mneme:([a-z][a-z0-9-]*)/)?.[1];
 const COMMAND_TOKEN = /\/mneme:([a-z][a-z0-9-]*)/g;
@@ -780,6 +788,7 @@ const SELF_TEST_CASES_ANCHORS = ['one to one', 'without a case'];
 const SUFFICIENCY_RUN_RULE_START = /^\*\*SUFFICIENCY-RUN-RULE\b/m;
 const UNVERIFIED_MARK = 'не проверено';
 const SUFFICIENCY_RUN_ANCHORS = [UNVERIFIED_MARK, 'never a reason to reject'];
+const SUFFICIENCY_RUN_LIMITS = ['no flag or step that writes', 'no network'];
 const OPTION_TEMPLATE_START = /^### Option A: <name>$/m;
 const CLAIM_CHECK_FIELD = 'Проверка довода';
 const OTHER_BASH_FORBIDDEN = 'any other Bash stays FORBIDDEN';
@@ -803,8 +812,12 @@ const sufficiencyRunRule = paragraphOpenedBy(sectionOf(planText, /^### Step 3\b/
 if (sufficiencyRunRule === null) {
   failures.push('plan: no **SUFFICIENCY-RUN-RULE definition at a line start in Step 3 — the fan would reject an option on a reading again');
 } else {
-  for (const anchor of SUFFICIENCY_RUN_ANCHORS.filter((literal) => !sufficiencyRunRule.includes(literal))) {
+  const normalizedSufficiencyRunRule = normalize(sufficiencyRunRule);
+  for (const anchor of SUFFICIENCY_RUN_ANCHORS.filter((literal) => !normalizedSufficiencyRunRule.includes(literal))) {
     failures.push(`plan: SUFFICIENCY-RUN-RULE does not say «${anchor}» — an unrun sufficiency claim must stay marked and never reject an option`);
+  }
+  for (const limit of SUFFICIENCY_RUN_LIMITS.filter((literal) => !normalizedSufficiencyRunRule.includes(literal))) {
+    failures.push(`plan: SUFFICIENCY-RUN-RULE does not say «${limit}» — restore the limit of the second Bash carve-out in the rule's paragraph`);
   }
 }
 
@@ -819,7 +832,7 @@ if (!(sectionOf(planText, /^### The choice decision note \(Step 8\)/m) ?? '').in
 }
 
 // (s5)
-const planPermissions = sectionOf(planText, /^## Permissions\b/m) ?? '';
+const planPermissions = normalize(sectionOf(planText, /^## Permissions\b/m) ?? '');
 if (!planPermissions.includes('SUFFICIENCY-RUN-RULE')) {
   failures.push('plan: Permissions grants no Bash carve-out for the SUFFICIENCY-RUN-RULE run — the fan could not run the mechanism it cites');
 }
@@ -828,6 +841,9 @@ if (!planPermissions.includes(OTHER_BASH_FORBIDDEN)) {
 }
 if (STALE_CARVE_OUT_COUNT.test(planPermissions)) {
   failures.push('plan: Permissions still counts «ONE carve-out» — the SUFFICIENCY-RUN-RULE run is the second one');
+}
+for (const limit of SUFFICIENCY_RUN_LIMITS.filter((literal) => !planPermissions.includes(literal))) {
+  failures.push(`plan: Permissions lost «${limit}» — the second carve-out would let the SUFFICIENCY-RUN-RULE run go beyond reading; restore it in the carve-out`);
 }
 
 // (t) HARVEST EVIDENCE: an artifact claims only what its phase observed, a mutation proof runs one
@@ -1022,10 +1038,11 @@ for (const { heading, section, anchors, repair } of SETUP_JUDGE_SECTIONS) {
 
 // (v) MAP-HANDOFF: a complete run offers the map refresh, and the map takes the run's spec
 const mapText = skillText('map');
-const DIFF_RULE_LITERALS = ['git diff --name-only <commit>', 'git ls-files --others --exclude-standard'];
+const DIFF_RULE_SPANS = DIFF_RULE_LITERALS.map(codeSpanOf);
+const DIFF_RULE_REPAIR = "the diff rule's command stands in scripts/map-diff-rule.mjs, dev's MAP-HANDOFF and map's Step 1 alike; bring the three back in line";
 const STALE_DIFF_RULE = '<commit>..HEAD';
+const COMMIT_BLOCK_DIFF_STAT = '`git diff --stat HEAD`';
 const MAP_HANDOFF_ANCHORS = [
-  ...DIFF_RULE_LITERALS,
   'git diff --name-only HEAD',
   '(не закоммичен)',
   '(новый)',
@@ -1058,6 +1075,9 @@ const mapHandoff = sectionOf(devText, /^### MAP-HANDOFF\b/m);
 if (mapHandoff === null) {
   failures.push('dev: no `### MAP-HANDOFF` section — a complete run would never offer the map update');
 } else {
+  for (const span of DIFF_RULE_SPANS.filter((literal) => !normalize(mapHandoff).includes(literal))) {
+    failures.push(`dev: MAP-HANDOFF does not say «${span}» — ${DIFF_RULE_REPAIR}`);
+  }
   for (const anchor of MAP_HANDOFF_ANCHORS.filter((literal) => !normalize(mapHandoff).includes(literal))) {
     failures.push(`dev: MAP-HANDOFF does not say «${anchor}» — restore the clause in its section`);
   }
@@ -1118,19 +1138,26 @@ if (!(paragraphOpenedBy(devText, /^- HANDOFF-DECISION\b/m) ?? '').includes('COMM
 
 // (v6)
 const mapStepOne = normalize(sectionOf(mapText, /^### Step 1:/m) ?? '');
-for (const anchor of [...DIFF_RULE_LITERALS, '`uncommitted_files`'].filter((literal) => !mapStepOne.includes(literal))) {
-  failures.push(`map: Step 1 does not say «${anchor}» — dev's MAP-HANDOFF replicates a diff rule its norm no longer states`);
+for (const span of DIFF_RULE_SPANS.filter((literal) => !mapStepOne.includes(literal))) {
+  failures.push(`map: Step 1 does not say «${span}» — ${DIFF_RULE_REPAIR}`);
+}
+if (!mapStepOne.includes('`uncommitted_files`')) {
+  failures.push("map: Step 1 does not say «`uncommitted_files`» — dev's MAP-HANDOFF replicates a diff rule its norm no longer states");
 }
 for (const [skill, text] of [['dev', devText], ['map', mapText]]) {
   if (normalize(text).includes(STALE_DIFF_RULE)) {
     failures.push(`${skill}: «${STALE_DIFF_RULE}» still stands — the diff rule counts the working tree now`);
   }
 }
-const UNTRACKED_LISTING = DIFF_RULE_LITERALS[1];
-if (!normalize(paragraphOpenedBy(devText, /^- Edit \/ Write \/ Bash \/ Grep:/m) ?? '').includes(UNTRACKED_LISTING)) {
+const UNTRACKED_LISTING = codeSpanOf(UNTRACKED_LISTING_LITERAL);
+const devWorkGrants = normalize(listItemOpenedBy(devText, /^- Edit \/ Write \/ Bash \/ Grep:/m) ?? '');
+if (!devWorkGrants.includes(UNTRACKED_LISTING)) {
   failures.push(`dev: Permissions do not grant «${UNTRACKED_LISTING}» — MAP-HANDOFF would run a Bash call outside its carve-out`);
 }
-if (!normalize(paragraphOpenedBy(mapText, /^- Bash: /m) ?? '').includes(UNTRACKED_LISTING)) {
+if (!devWorkGrants.includes(COMMIT_BLOCK_DIFF_STAT)) {
+  failures.push(`dev: Permissions do not grant «${COMMIT_BLOCK_DIFF_STAT}» — COMMIT-FIRST's commit block would read its diff-stat outside a carve-out; restore it in the Edit / Write / Bash / Grep item`);
+}
+if (!normalize(listItemOpenedBy(mapText, /^- Bash: /m) ?? '').includes(UNTRACKED_LISTING)) {
   failures.push(`map: Permissions do not grant «${UNTRACKED_LISTING}» — UPDATE would run a Bash call outside its carve-out`);
 }
 
@@ -1200,17 +1227,16 @@ if (headLintRun === null) {
 }
 
 // (w2)
-const normalizedPlanPermissions = normalize(planPermissions);
-if (!normalizedPlanPermissions.includes('HEAD-LINT-RUN')) {
+if (!planPermissions.includes('HEAD-LINT-RUN')) {
   failures.push('plan: Permissions grants no Bash carve-out for the HEAD-LINT-RUN — Step 6 could not run a criterion');
 }
-if (!normalizedPlanPermissions.includes(THIRD_CARVE_OUT_COUNT)) {
+if (!planPermissions.includes(THIRD_CARVE_OUT_COUNT)) {
   failures.push(`plan: Permissions lost «${THIRD_CARVE_OUT_COUNT}» — the carve-out count no longer matches its list`);
 }
-if (STALE_SECOND_CARVE_OUT_COUNT.test(normalizedPlanPermissions)) {
+if (STALE_SECOND_CARVE_OUT_COUNT.test(planPermissions)) {
   failures.push('plan: Permissions still counts «TWO carve-outs» — the HEAD-LINT-RUN is the third one');
 }
-if (!normalizedPlanPermissions.includes(NO_REWRITING_FLAG)) {
+if (!planPermissions.includes(NO_REWRITING_FLAG)) {
   failures.push(`plan: Permissions lost «${NO_REWRITING_FLAG}» — the third carve-out would allow a fixing run`);
 }
 

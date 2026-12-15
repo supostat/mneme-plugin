@@ -1,7 +1,9 @@
 // Check (s) of check-skill-handoff: plan's evidence rules, one mutation per rule of the check.
 // The anchors «one to one», «не проверено», «never a reason to reject» and «Проверка довода» also
 // stand in Rules and in the fan template, so the paragraph mutations carry `within` — removing an
-// anchor from its rule must go red although its twin remains elsewhere.
+// anchor from its rule must go red although its twin remains elsewhere. The second carve-out's limits
+// «no flag or step that writes» and «no network» stand in Permissions and again in the rule's
+// paragraph, wrapped across a line there, so their mutations carry `within` as well.
 
 const plan = 'plugin/skills/plan/SKILL.md';
 const selfTestCasesRule = /^\*\*SELF-TEST-CASES-RULE\b/m;
@@ -110,5 +112,37 @@ export const mutations = [
     find: 'THREE carve-outs',
     replace: 'ONE carve-out',
     expect: 'Permissions still counts «ONE carve-out»',
+  },
+  {
+    label: 'the second carve-out lets the run write (the network ban stays)',
+    file: plan,
+    within: permissionsGrants,
+    find: 'with no flag or step that writes and no network',
+    replace: 'with no network',
+    expect: 'Permissions lost «no flag or step that writes»',
+  },
+  {
+    label: 'the second carve-out lets the run reach the network (the write ban stays)',
+    file: plan,
+    within: permissionsGrants,
+    find: 'that writes and no network;',
+    replace: 'that writes;',
+    expect: 'Permissions lost «no network»',
+  },
+  {
+    label: 'SUFFICIENCY-RUN-RULE drops the write ban across its line break',
+    file: plan,
+    within: sufficiencyRunRule,
+    find: 'its entry point read first, no flag or step',
+    replace: 'its entry point read first,',
+    expect: 'SUFFICIENCY-RUN-RULE does not say «no flag or step that writes»',
+  },
+  {
+    label: 'SUFFICIENCY-RUN-RULE drops the network ban',
+    file: plan,
+    within: sufficiencyRunRule,
+    find: 'that writes, no network.',
+    replace: 'that writes.',
+    expect: 'SUFFICIENCY-RUN-RULE does not say «no network»',
   },
 ];

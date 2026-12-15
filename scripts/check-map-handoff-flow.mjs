@@ -3,8 +3,9 @@
 // End-to-end of the map hand-over on real git and the real plugin/scripts/project-graph.mjs: dev's
 // MAP-HANDOFF diff rule and the map's --since select the same sections before and after the run's
 // commit, a stamp after the commit leaves nothing touched, and a stamp taken over uncommitted files
-// surfaces again — the case COMMIT-FIRST and COMMIT-WAIT exist for. The git commands run here are
-// the literals dev's MAP-HANDOFF and map's Step 1 state.
+// surfaces again — the case COMMIT-FIRST and COMMIT-WAIT exist for. The diff rule's two git commands
+// come from scripts/map-diff-rule.mjs, whose literals check-skill-handoff pins in dev's MAP-HANDOFF
+// and map's Step 1.
 //
 // Usage: node scripts/check-map-handoff-flow.mjs   (also runs as part of npm test)
 
@@ -13,17 +14,13 @@ import { appendFileSync, cpSync, mkdtempSync, readFileSync, rmSync, writeFileSyn
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { DIFF_SINCE_ARGUMENTS, UNTRACKED_LISTING_ARGUMENTS } from './map-diff-rule.mjs';
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const graphScript = join(repoRoot, 'plugin', 'scripts', 'project-graph.mjs');
 const fixtureRoot = join(repoRoot, 'scripts', 'fixtures', 'graph-project');
-const devMapHandoff = sectionOf(join(repoRoot, 'plugin', 'skills', 'dev', 'SKILL.md'), '### MAP-HANDOFF');
-const mapStepOne = sectionOf(join(repoRoot, 'plugin', 'skills', 'map', 'SKILL.md'), '### Step 1:');
 const scratch = mkdtempSync(join(tmpdir(), 'mneme-check-map-handoff-flow-'));
 
-const DIFF_SINCE = ['diff', '--name-only'];
-const UNTRACKED_LISTING = ['ls-files', '--others', '--exclude-standard'];
-const RULE_LITERALS = [`git ${DIFF_SINCE.join(' ')} <commit>`, `git ${UNTRACKED_LISTING.join(' ')}`];
 const RUN_COMMITTED_EDIT = 'app/models/invoice.rb';
 const LAST_PHASE_EDIT = 'app/services/access/grant.rb';
 const LAST_PHASE_NEW_FILE = 'app/services/billing/refund.rb';
@@ -39,14 +36,6 @@ const isolatedGitEnvironment = {
 };
 
 const failures = [];
-
-function sectionOf(path, heading) {
-  const text = readFileSync(path, 'utf8');
-  const start = text.indexOf(`\n${heading}`);
-  if (start === -1) return '';
-  const end = text.indexOf('\n### ', start + 1);
-  return text.slice(start, end === -1 ? undefined : end).replace(/\s+/g, ' ');
-}
 
 function git(cwd, ...args) {
   const result = spawnSync('git', ['-C', cwd, ...args], { encoding: 'utf8', env: isolatedGitEnvironment });
@@ -64,7 +53,7 @@ function commit(repo, message) {
 }
 
 function changedSince(repo, stamp) {
-  return new Set([...lines(git(repo, ...DIFF_SINCE, stamp)), ...lines(git(repo, ...UNTRACKED_LISTING))]);
+  return new Set([...lines(git(repo, ...DIFF_SINCE_ARGUMENTS, stamp)), ...lines(git(repo, ...UNTRACKED_LISTING_ARGUMENTS))]);
 }
 
 function covers(anchor, path) {
@@ -140,11 +129,6 @@ try {
 
   const resurfaced = graphSince(repo, runCommit, 'stamp-over-uncommitted').map((cluster) => cluster.id).sort();
   expectSame(8, 'a stamp taken over uncommitted files re-selects', resurfaced, allSectionIds);
-
-  for (const literal of RULE_LITERALS) {
-    if (!devMapHandoff.includes(literal)) failures.push(`flow-9: dev's MAP-HANDOFF does not run «${literal}» — this check runs a rule the skill does not state`);
-    if (!mapStepOne.includes(literal)) failures.push(`flow-9: map's Step 1 does not state «${literal}» — this check runs a rule the skill does not state`);
-  }
 } finally {
   rmSync(scratch, { recursive: true, force: true });
 }
