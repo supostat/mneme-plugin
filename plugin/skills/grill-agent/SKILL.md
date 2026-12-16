@@ -241,6 +241,12 @@ per-note mode and the full protocol live in dev's `### BOUNDARY-CURATION`):
 `4 — дальше`
 ```
 
+- RECOMMENDED-CHOICE — per-note mode closes with two chips under the notes:
+  `1 — по рекомендациям: <пары>`, the pairs spelled out from every note's own recommendation, and
+  `2 — отвечу парами`; a lone digit picks a chip, a «<номер> <цифра>» pair answers its note, and
+  `позже` makes no call. Exactly one chip carries «← рекомендую». Details: dev's
+  `### BOUNDARY-CURATION`.
+
 After curation resolves, the hand-off is printed as DATA — grill's line, never run:
 
 ```
@@ -269,10 +275,13 @@ MENU-CONTEXT — compact replica (norm: dev's `### MENU-CONTEXT`):
   PRESENTED digit menu MUST carry the menu payload; resolve после меню без menu-поля = VIOLATION.
 - Mid-loop DECISION menus (a question to the user, the exhaustion menu) have NO engine call at
   choice time — they are honestly UNCOVERED (the closed class registry offers no door).
-- The finale's staged-note curation carries the standard payload on every resolve:
-  `{decision_class: "curation", options_n: 4, recommended_position: <позиция «← рекомендую»>,
-  chosen_position: <цифра>}`; batch answers stamp N identical payloads (collapsed by the stats
-  reader).
+- The finale's staged-note curation carries the standard payload on every resolve of the batch
+  and per-note menus: `{decision_class: "curation", options_n: 4, recommended_position:
+  <позиция «← рекомендую»>, chosen_position: <цифра>}`; batch answers stamp N identical payloads
+  (collapsed by the stats reader). The RECOMMENDED-CHOICE chip `1 — по рекомендациям` stamps
+  every resolve it makes with the IDENTICAL `{curation, 2, <позиция «← рекомендую»
+  в закрывающем меню>, 1}` — one digit, one decision, collapsed like a batch;
+  `2 — отвечу парами` makes no call.
 - NON-EVENTS (дословно): «позже / показать целиком / дальше / молчание → вызова нет, ничего не
   пишется» — never synthesize a call for coverage.
 - NEUTRALITY: agreement-цифры, coverage и menu-контекст никогда не рендерятся в тексты, где

@@ -1,17 +1,21 @@
 // Check (af) of check-skill-handoff: the per-note step closes with RECOMMENDED-CHOICE, one digit
 // answering every note by its recommendation. Each rule of the check, with the mutations that
 // would stay green without it:
-//   R1 the item is found by its opening in every replica — C1–C3 rename the opening;
-//   R2 the item is read inside its own section — C4–C6 push it behind a new heading;
-//   R3 every clause stands in the item — C7–C34, one per clause: dev 11, diary 11, design 6;
-//   R4 the stamp stands in the payloads item — C35–C40, both anchors in every replica;
-//   R5 the stamp is read in its own payloads item — C41–C43 split it off by a blank line;
-//   R6 dev's queue template note names the chips — C44;
-//   R7 dev's SOFT-NONSTOP bullet of Rules names the item — C45.
+//   R1 the item is found by its opening in every replica — C1–C4 rename the opening;
+//   R2 the item is read inside its own section — C5–C8 push it behind a new heading;
+//   R3 every clause stands in the item — C9–C50, one per clause: dev 14, diary 14, design 7,
+//      grill-agent 7;
+//   R4 the stamp stands in the payloads item — C51–C74, six breaks in every replica: the whole
+//      value broken in its options_n, its recommended_position and its chosen_position, then
+//      IDENTICAL, one digit, one decision and the pairs chip's no call;
+//   R5 the stamp is read in its own payloads item — C75–C78 split it off by a blank line;
+//   R6 dev's queue template note names the chips — C79;
+//   R7 dev's SOFT-NONSTOP bullet of Rules names the item — C80.
 
 const dev = 'plugin/skills/dev/SKILL.md';
 const diary = 'plugin/skills/diary/SKILL.md';
 const design = 'plugin/skills/design/SKILL.md';
+const grillAgent = 'plugin/skills/grill-agent/SKILL.md';
 
 const ITEM_OPENING = '- RECOMMENDED-CHOICE —';
 const recommendedChoiceItem = /^- RECOMMENDED-CHOICE —/m;
@@ -33,10 +37,18 @@ const clauseBreaks = [
     replace: "`2` when a note's recommendation names",
     inCompactReplica: false,
   },
+  { anchor: 'Exactly one chip carries «← рекомендую»', find: 'Exactly one chip carries', replace: 'One chip may carry', inCompactReplica: true },
+  { anchor: 'the reason naming that note', find: 'the reason naming that note', replace: 'with no reason', inCompactReplica: false },
+  { anchor: 'and `1` otherwise', find: 'and `1` otherwise', replace: 'and none otherwise', inCompactReplica: false },
 ];
+const STAMP_VALUE = '{curation, 2, <позиция «← рекомендую» в закрывающем меню>, 1}';
 const stampBreaks = [
-  { anchor: '{curation, 2,', find: '{curation, 2,', replace: '{curation, 4,' },
-  { anchor: 'one digit, one decision', find: 'one digit, one decision', replace: 'one digit, a decision per note' },
+  { anchor: STAMP_VALUE, breaks: 'its options_n turns 4', find: '{curation, 2,', replace: '{curation, 4,' },
+  { anchor: STAMP_VALUE, breaks: 'its recommended_position points at a note menu', find: 'закрывающем меню>', replace: 'меню заметки>' },
+  { anchor: STAMP_VALUE, breaks: 'its chosen_position takes 1|2', find: 'меню>, 1}', replace: 'меню>, 1|2}' },
+  { anchor: 'every resolve it makes with the IDENTICAL', breaks: 'each resolve takes its own payload', find: 'with the IDENTICAL', replace: 'with its own' },
+  { anchor: 'one digit, one decision', breaks: 'one digit counts a decision per note', find: 'one digit, one decision', replace: 'one digit, a decision per note' },
+  { anchor: '`2 — отвечу парами` makes no call', breaks: 'the pairs chip resolves every pair', find: 'makes no call', replace: 'resolves every pair' },
 ];
 const compactClauseBreaks = clauseBreaks.filter((clause) => clause.inCompactReplica);
 
@@ -44,6 +56,13 @@ const replicas = [
   { skill: 'dev', file: dev, sectionName: 'BOUNDARY-CURATION', clauses: clauseBreaks, payloads: /^- dev payloads \(literal\):/m },
   { skill: 'diary', file: diary, sectionName: 'the Curation contract', clauses: clauseBreaks, payloads: /^- diary's payloads \(literal\):/m },
   { skill: 'design', file: design, sectionName: 'the Curation contract', clauses: compactClauseBreaks, payloads: /^- design payloads \(literal\):/m },
+  {
+    skill: 'grill-agent',
+    file: grillAgent,
+    sectionName: 'the finale',
+    clauses: compactClauseBreaks,
+    payloads: /^- The finale's staged-note curation carries\b/m,
+  },
 ];
 
 const lacksItem = ({ skill, sectionName }) => `${skill}: ${sectionName} lacks the \`- RECOMMENDED-CHOICE —\` item`;
@@ -72,8 +91,8 @@ const clauseBreak = ({ skill, file }, { anchor, find, replace }) => ({
   replace,
   expect: `${skill}: the RECOMMENDED-CHOICE item does not say «${anchor}»`,
 });
-const stampBreak = ({ skill, file, payloads }, { anchor, find, replace }) => ({
-  label: `${skill}: the payloads item stops stamping the chip with «${anchor}»`,
+const stampBreak = ({ skill, file, payloads }, { anchor, breaks, find, replace }) => ({
+  label: `${skill}: the RECOMMENDED-CHOICE stamp breaks — ${breaks}`,
   file,
   within: payloads,
   find,
@@ -86,7 +105,7 @@ const stampSplitOff = ({ skill, file, payloads }) => ({
   within: payloads,
   find: '. The RECOMMENDED-CHOICE',
   replace: '.\n\nThe RECOMMENDED-CHOICE',
-  expect: `${skill}: the payloads item does not stamp RECOMMENDED-CHOICE with «{curation, 2,»`,
+  expect: `${skill}: the payloads item does not stamp RECOMMENDED-CHOICE with «${STAMP_VALUE}»`,
 });
 
 export const guard = ['node', 'scripts/check-skill-handoff.mjs'];
