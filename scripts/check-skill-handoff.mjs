@@ -301,6 +301,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { DIFF_RULE_LITERALS, UNTRACKED_LISTING_LITERAL } from './map-diff-rule.mjs';
+import { listItemOpenedBy, normalize, sectionOf } from './skill-text.mjs';
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const skillText = (name) => readFileSync(join(repoRoot, 'plugin', 'skills', name, 'SKILL.md'), 'utf8');
@@ -371,7 +372,6 @@ if (skillText('dev').includes('CONTINUE-DECISION')) {
 }
 
 // (f) + (g) MENU-CONTEXT: the deciding call carries its menu — replicas aligned, norm not weakened
-const normalize = (text) => text.replace(/\s+/g, ' ');
 const MENU_ANCHORS = [
   'resolve после меню без menu-поля = VIOLATION',
   '«позже / показать целиком / дальше / молчание → вызова нет, ничего не пишется»',
@@ -643,21 +643,6 @@ if (!SKILL_CANDIDATE_HEADING.test(skillText('diary'))) {
 }
 
 // (q) PROMPT: the commands a skill text names and hands over are the bundle's real ones
-const sectionOf = (text, heading) => {
-  const start = text.search(heading);
-  if (start === -1) return null;
-  const level = text.slice(start).match(/^#+/)[0].length;
-  const bodyStart = text.indexOf('\n', start) + 1;
-  const nextHeading = new RegExp(`^#{1,${level}} `, 'm').exec(text.slice(bodyStart));
-  return text.slice(start, nextHeading === null ? undefined : bodyStart + nextHeading.index);
-};
-const listItemOpenedBy = (text, opening) => {
-  const start = text.search(opening);
-  if (start === -1) return null;
-  const [firstLine, ...followingLines] = text.slice(start).split('\n');
-  const end = followingLines.findIndex((line) => line.trim() === '' || /^(?:- |\d+\. )/.test(line));
-  return [firstLine, ...(end === -1 ? followingLines : followingLines.slice(0, end))].join('\n');
-};
 const orderOfItems = (section, places) => {
   const positions = places.map(({ opening }) =>
     [...section.matchAll(new RegExp(opening.source, 'gm'))].map((match) => match.index));
