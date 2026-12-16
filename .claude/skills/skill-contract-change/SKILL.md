@@ -68,5 +68,9 @@ notes of step 1; this recipe is the order, not a copy.
    the real module — never the recall bundle. Inside `/mneme:dev` a reviewer is spawned only for
    an agent-judged criterion of the phase (dev's REVIEW-SPAWN), so the spec gives the phase one
    that names the checklist and the probes; a phase with executable criteria alone skips this
-   step without a trace. Outside a run, spawn the reviewer directly.
+   step without a trace. Outside a run, spawn the reviewer directly. A probe that stays green,
+   the reviewer's or the prover's, is a hole in the guard. When the approved spec names the
+   clause the probe breaks, the phase closes the hole; when it does not, the hole is recorded as
+   a decision (a harvest artifact inside `/mneme:dev`) that quotes the probe's label and names
+   its `file:line`, and the spec that follows gives every such probe its own mutation.
 7. **Tests.** `npm test`.
