@@ -38,15 +38,18 @@ notes of step 1; this recipe is the order, not a copy.
    `node scripts/check-contract-snapshots.mjs --update=<skill>/<item>` writes the body. The unit
    is the whole section where an inserted item changes the contract (a grant list, the items of
    a branch), one list item where the section is long. Every phase of the spec carries
-   `node scripts/check-contract-snapshots.mjs --changed-only=<ids>`, naming every registered item
-   the spec changes up to that phase, the value empty when it changes none: that list is what the
-   user approves, and a snapshot changed outside it turns the gate red. The snapshot holds every
-   clause of its item, so the clauses are not listed one by one. A check in
-   `scripts/check-skill-handoff.mjs` is added only for what a snapshot cannot say: an order across
-   sections, a replica equal to its owner, a literal a module builds, or a failure line that must
-   name the loss. Such a check carries its letter in the header comment, the definition matched
-   by a regex anchored at a line start, anchors scoped to their paragraph or to `sectionOf`,
-   negative checks with word boundaries, and a failure line that names the skill and the repair.
+   `node scripts/check-contract-snapshots.mjs --changed-only=<ids>`, naming every snapshot the
+   spec adds, changes or removes up to that phase, the value empty when it touches none: that list
+   is what the user approves, and a snapshot added, changed or removed outside it turns the gate
+   red. The snapshot holds every clause of its item, so the clauses are not listed one by one. A
+   check is added only for what a snapshot cannot say: an order across sections, a replica equal
+   to its owner, a literal a module builds, or a failure line that must name the loss. Such a
+   check lives in `scripts/check-skill-handoff.mjs`, or in an end-to-end check such as
+   `scripts/check-map-handoff-flow.mjs` when the loss shows only in the output of a command the
+   skill states. A check in `scripts/check-skill-handoff.mjs` carries its letter in the header
+   comment, the definition matched by a regex anchored at a line start, anchors scoped to their
+   paragraph or to `sectionOf`, negative checks with word boundaries, and a failure line that
+   names the skill and the repair.
 4. **Markers.** Every literal marker stands once in the area the check reads, inside its
    paragraph too: `grep -c` it before the spec, and count every anchor again right after the text
    is edited, before the mutation module. A check that compares after `normalize` keeps a marker
@@ -59,7 +62,14 @@ notes of step 1; this recipe is the order, not a copy.
    still a substring of the longer literal the skill states, so its mutation shortens the module,
    not the skill text.
 5. **Mutations.** A registered item takes no mutation of its own: the self-test
-   `scripts/check-snapshot-guard.mjs` proves the snapshot guard once for every item. A check of
+   `scripts/check-snapshot-guard.mjs` proves the snapshot guard on a toy skill, and that one
+   proof covers every registered item. Every self-tested guard, the snapshot guard among them,
+   gets a case for every rule its code holds, a rule the spec's list does not name included: each
+   failure or refusal line of its code stands in the expected output of at least one case, and
+   each condition that decides what the guard finds or counts (a boundary, a filter, a mode) has
+   a case whose outcome changes without it. Before the review of step 6, each new case runs once
+   against a copy of the guard without the line or condition that case proves, one removal per
+   run: a case that stays green there proves nothing and is rewritten or dropped. A check of
    step 3 gets `scripts/guard-mutations/<guard>-<section>.mjs` after the example
    `scripts/guard-mutations/check-skill-handoff-r4.mjs`, one mutation per break the check claims
    to catch, an end-to-end check that reads skill text included, then
@@ -83,8 +93,11 @@ notes of step 1; this recipe is the order, not a copy.
    an agent-judged criterion of the phase (dev's REVIEW-SPAWN), so the spec gives the phase one
    that names the checklist and the probes; a phase with executable criteria alone skips this
    step without a trace. Outside a run, spawn the reviewer directly. A probe that stays green,
-   the reviewer's or the prover's, is a hole in the guard. When the approved spec names the
-   clause the probe breaks, the phase closes the hole; when it does not, the hole is recorded as
-   a decision (a harvest artifact inside `/mneme:dev`) that quotes the probe's label and names
-   its `file:line`, and the spec that follows gives every such probe its own mutation.
+   the reviewer's or the prover's, is a hole in the guard, and its kind names the repair: a
+   clause of an item outside the registry is closed by registering the item (step 3); a break
+   that a check of step 3 misses, by repairing the check and giving the break its mutation
+   (step 5); a rule of a self-tested guard that no case proves, by a case for that rule
+   (step 5). When the approved spec names what the probe breaks, the phase closes the hole; when
+   it does not, the hole is recorded as a decision (a harvest artifact inside `/mneme:dev`) that
+   quotes the probe's label and names its `file:line`, and the spec that follows closes it.
 7. **Tests.** `npm test`.
