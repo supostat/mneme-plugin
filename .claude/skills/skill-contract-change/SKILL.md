@@ -1,13 +1,15 @@
 ---
 name: skill-contract-change
-description: Change a contract of a mneme plugin skill — a rule in plugin/skills/*/SKILL.md and its replicas in sibling skills — or any guard that reads a skill's text (scripts/check-skill-handoff.mjs, an end-to-end check such as scripts/check-map-handoff-flow.mjs), and prove by mutations that the guard goes red on the break. Use when a skill rule is added, reworded or moved, when a replica of a rule is touched, or when a check that reads skill text is added or changed.
+description: Change a contract of a mneme plugin skill — a rule in plugin/skills/*/SKILL.md and its replicas in sibling skills — or any guard that reads a skill's text (the snapshot guard scripts/check-contract-snapshots.mjs with its snapshots in scripts/fixtures/contract-items, scripts/check-skill-handoff.mjs, an end-to-end check such as scripts/check-map-handoff-flow.mjs), and prove that the guards go red on the break: snapshots hold the items whole, mutations prove the checks. Use when a skill rule is added, reworded or moved, when a replica of a rule is touched, when a contract item is registered or its snapshot changes, or when a check that reads skill text is added or changed.
 ---
 
 # skill-contract-change — a plugin skill's contract and its guard
 
-A contract change lands in the owner skill, its replicas and the guard, and is done only when
-mutations prove the guard goes red on the break. The guard is any script that reads a skill's
-text: `scripts/check-skill-handoff.mjs` first of all, and end-to-end checks such as
+A contract change lands in the owner skill, its replicas and their snapshots, and is done only
+when the snapshot guard holds every item it touched and mutations prove that every check it adds
+goes red on the break. The snapshot guard `scripts/check-contract-snapshots.mjs` holds each
+registered item whole; a check that names a loss lives in any script that reads a skill's text:
+`scripts/check-skill-handoff.mjs` first of all, and end-to-end checks such as
 `scripts/check-map-handoff-flow.mjs` as well. The guards' rules live in their code and in the
 notes of step 1; this recipe is the order, not a copy.
 
@@ -24,17 +26,27 @@ notes of step 1; this recipe is the order, not a copy.
    Before changing a fact a skill states about itself — a grant, a finale class, a literal — grep
    `scripts/` for the skill's name and that literal: every guard that pins it goes into the same
    phase's tasks, and a second guard pinning the same fact is a duplicate to remove, not to edit.
-   A spec that inserts a sentence into a paragraph of a skill writes that paragraph out whole, as
-   it will read after the change, and before the review menu reads it for pronouns whose
-   antecedent the insertion moved («one», «it», «that»): «the rest of the paragraph unchanged»
-   hides them, and no mutation catches a sentence that reads two ways.
-3. **Check.** In `scripts/check-skill-handoff.mjs`: the check's letter in the header comment, the
-   definition matched by a regex anchored at a line start, anchors scoped to their paragraph or to
-   `sectionOf`, negative checks with word boundaries, a failure line that names the skill and the
-   repair. List the clauses the rule rests on — its trigger, every prohibition, every condition of
-   a permission, every obligation with its measure («exactly one», «MUST»), and every phrase of a
-   payload stamp with its values (a chosen position, «makes no call»): each gets an anchor in the
-   rule's paragraph and in every replica, proven by a mutation, or is named as a limit in the spec.
+   A hit under `scripts/fixtures/contract-items/` is the snapshot of an item, refreshed in step 3,
+   never a duplicate. A spec that inserts a sentence into a paragraph of a skill writes that
+   paragraph out whole, as it will read after the change, and before the review menu reads it for
+   pronouns whose antecedent the insertion moved («one», «it», «that»): «the rest of the paragraph
+   unchanged» hides them, and no mutation catches a sentence that reads two ways.
+3. **Snapshot, then check.** Every contract item the change touches, in the owner and in every
+   replica, is registered in `scripts/fixtures/contract-items/<skill>/<item>.md`: a `section:`
+   line, an `item:` line when the unit is one list item of that section, a `why:` line naming
+   what the item holds, and a `---` line; after the text is edited,
+   `node scripts/check-contract-snapshots.mjs --update=<skill>/<item>` writes the body. The unit
+   is the whole section where an inserted item changes the contract (a grant list, the items of
+   a branch), one list item where the section is long. Every phase of the spec carries
+   `node scripts/check-contract-snapshots.mjs --changed-only=<ids>`, naming every registered item
+   the spec changes up to that phase, the value empty when it changes none: that list is what the
+   user approves, and a snapshot changed outside it turns the gate red. The snapshot holds every
+   clause of its item, so the clauses are not listed one by one. A check in
+   `scripts/check-skill-handoff.mjs` is added only for what a snapshot cannot say: an order across
+   sections, a replica equal to its owner, a literal a module builds, or a failure line that must
+   name the loss. Such a check carries its letter in the header comment, the definition matched
+   by a regex anchored at a line start, anchors scoped to their paragraph or to `sectionOf`,
+   negative checks with word boundaries, and a failure line that names the skill and the repair.
 4. **Markers.** Every literal marker stands once in the area the check reads, inside its
    paragraph too: `grep -c` it before the spec, and count every anchor again right after the text
    is edited, before the mutation module. A check that compares after `normalize` keeps a marker
@@ -46,7 +58,9 @@ notes of step 1; this recipe is the order, not a copy.
    backticks included (`codeSpanOf` in `scripts/check-skill-handoff.mjs`): a module cut short is
    still a substring of the longer literal the skill states, so its mutation shortens the module,
    not the skill text.
-5. **Mutations.** `scripts/guard-mutations/<guard>-<section>.mjs` after the example
+5. **Mutations.** A registered item takes no mutation of its own: the self-test
+   `scripts/check-snapshot-guard.mjs` proves the snapshot guard once for every item. A check of
+   step 3 gets `scripts/guard-mutations/<guard>-<section>.mjs` after the example
    `scripts/guard-mutations/check-skill-handoff-r4.mjs`, one mutation per break the check claims
    to catch, an end-to-end check that reads skill text included, then
    `node scripts/prove-guard-mutations.mjs scripts/guard-mutations/<guard>-<section>.mjs`
