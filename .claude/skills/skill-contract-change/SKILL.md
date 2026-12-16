@@ -32,8 +32,9 @@ notes of step 1; this recipe is the order, not a copy.
    definition matched by a regex anchored at a line start, anchors scoped to their paragraph or to
    `sectionOf`, negative checks with word boundaries, a failure line that names the skill and the
    repair. List the clauses the rule rests on — its trigger, every prohibition, every condition of
-   a permission: each gets an anchor in the rule's paragraph and in every replica, proven by a
-   mutation, or is named as a limit in the spec.
+   a permission, every obligation with its measure («exactly one», «MUST»), and every phrase of a
+   payload stamp with its values (a chosen position, «makes no call»): each gets an anchor in the
+   rule's paragraph and in every replica, proven by a mutation, or is named as a limit in the spec.
 4. **Markers.** Every literal marker stands once in the area the check reads, inside its
    paragraph too: `grep -c` it before the spec, and count every anchor again right after the text
    is edited, before the mutation module. A check that compares after `normalize` keeps a marker
