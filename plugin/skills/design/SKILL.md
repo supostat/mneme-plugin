@@ -553,6 +553,10 @@ placeholders, never reinvent the structure. Runtime user-facing text is RUSSIAN.
 - NEVER tell the user to operate `staging_list` / `staging_resolve` — the agent calls the tools on
   the user's digit; every per-note decision stays the human's. Details: dev's
   `### BOUNDARY-CURATION`.
+- RECOMMENDED-CHOICE — per-note mode closes with two chips under the notes:
+  `1 — по рекомендациям: <пары>`, the pairs spelled out from every note's own recommendation, and
+  `2 — отвечу парами`; a lone digit picks a chip, a «<номер> <цифра>» pair answers its note, and
+  `позже` makes no call. Details: dev's `### BOUNDARY-CURATION`.
 
 TOKEN-LINE — compact replica (norm: dev's `### TOKEN-LINE`): every DECISION block OPENS with the
 token-spend line — before rendering the menu run the read-only call
@@ -574,7 +578,10 @@ MENU-CONTEXT — compact replica (norm: dev's `### MENU-CONTEXT`):
   queue curation rides `staging_resolve` with the curation payload: batch
   `{decision_class: "curation", options_n: 4, recommended_position: <позиция «← рекомендую»>,
   chosen_position: 1|3}` — N identical payloads per the batch canon; per-note
-  `{curation, 4, <its own recommendation position>, 1|2}`.
+  `{curation, 4, <its own recommendation position>, 1|2}`. The RECOMMENDED-CHOICE chip
+  `1 — по рекомендациям` stamps every resolve it makes with the IDENTICAL `{curation, 2, <позиция
+  «← рекомендую» в закрывающем меню>, 1}` — one digit, one decision, collapsed like a batch;
+  `2 — отвечу парами` makes no call.
 - NON-EVENTS (дословно): «позже / показать целиком / дальше / молчание → вызова нет, ничего не
   пишется» — never synthesize a call for coverage.
 - NEUTRALITY: agreement-цифры, coverage и menu-контекст никогда не рендерятся в тексты, где

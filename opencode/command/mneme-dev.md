@@ -343,6 +343,16 @@ is the set of DECISION-block properties, and the render is the staging-очер�
   — the batch menu carries ONE recommendation for the queue, but per-note decisions are
   independent, so in this mode every note gets its own. Answers come as «<номер> <цифра>» pairs,
   several per message (e.g. «1 1, 2 3, 3 4»).
+- RECOMMENDED-CHOICE — the per-note step closes with ONE DECISION under the notes, two chips:
+  `1 — по рекомендациям: <пары>`, the pairs spelled out from every note's own recommendation
+  («1 1, 2 1, 3 2»), and `2 — отвечу парами`. The note lines' mini-choices and these two chips
+  are one DECISION: a lone digit picks a chip, a «<номер> <цифра>» pair answers its note. Digit
+  `1` answers every note with its recommended digit, as if its pair were typed: `прими`,
+  `отклони` and `заменить <id>` resolve, `позже` makes no call and leaves the note queued,
+  `показать целиком` renders that note whole and re-asks it alone. Digit `2` makes no call, and
+  the pairs follow. Exactly one chip carries «← рекомендую»: `2` when a note's recommendation is
+  `заменить <id>`, the reason naming that note — a supersede retires an accepted note, so the
+  human answers it by its pair — and `1` otherwise.
 - JUDGE-SUPERSEDE — a card may carry the engine's judge line right under its cosine line
   (`resembles <id> (similarity …)` or `no close neighbor`), in one of three forms:
   `judge: <relation> <p> — recommends supersede of <id>`,
@@ -396,7 +406,10 @@ reasoned «← рекомендую», silence = pause).
   identical payloads into ONE decision, so a batch never inflates agreement. PER-NOTE mode — each
   note's resolve carries its OWN `{curation, 4, <its own recommendation position>, 1|2}`; a note
   whose menu carries the judge chip `5 заменить <id>` rides `{curation, 5, <its own recommendation
-  position>, 1|2|5}` — the supersede resolve is stamped like an accept.
+  position>, 1|2|5}` — the supersede resolve is stamped like an accept. The RECOMMENDED-CHOICE
+  chip `1 — по рекомендациям` stamps every resolve it makes with the IDENTICAL `{curation, 2,
+  <позиция «← рекомендую» в закрывающем меню>, 1}` — one digit, one decision, collapsed like a
+  batch; `2 — отвечу парами` makes no call.
 - NON-EVENTS (дословно): «позже / показать целиком / дальше / молчание → вызова нет, ничего не
   пишется». An outcome with no engine call writes nothing — never synthesize a call for coverage;
   a call stamped for a decision that did not happen would make agreement count phantom decisions.
@@ -1107,7 +1120,8 @@ batch menu):
 (the «← рекомендую: <причина одной строкой>» suffix rides exactly ONE of the four options —
 whichever the queue's content argues for; per-note mode re-renders each note with its own menu
 `1 прими · 2 отклони · 3 позже · 4 показать целиком` and its own recommendation, plus
-`5 заменить <id>` on a judge-marked note (JUDGE-SUPERSEDE), per `### BOUNDARY-CURATION`; the
+`5 заменить <id>` on a judge-marked note (JUDGE-SUPERSEDE), per `### BOUNDARY-CURATION`, closing
+with the RECOMMENDED-CHOICE chips `1 — по рекомендациям: <пары>` and `2 — отвечу парами`; the
 declaration DATA-line renders exactly ONE of its two forms — the
 list, or «из бандла ничего не пригодилось» — showing what THIS phase just declared, raw ids and
 evidence only, never a precision/coverage number)
@@ -1237,7 +1251,8 @@ line is DATA of the block, not the menu header)
   «← рекомендую: <причина>» and the recommendation never shifts the default; a recommendation on
   accept comes only after VERIFY-BEFORE-ACCEPT read every cited `file:line`; a supersede chip exists
   only on the judge's `recommends supersede of <id>` and is recommended only after JUDGE-SUPERSEDE
-  read both bodies; the commit block
+  read both bodies; the per-note step closes with RECOMMENDED-CHOICE, one digit answering every
+  note by its recommendation; the commit block
   never shares a message with the notes menu and closes the same response as the
   «принято/отклонено/осталось» report (COMMIT-TURN-SPLIT), never deferred «следующим сообщением».
 - MENU-CONTEXT — filling the menu payload is a PROPERTY of the deciding call, never a separate

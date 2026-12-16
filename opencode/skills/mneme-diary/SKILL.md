@@ -293,6 +293,16 @@ ends after the gap lines — no queue block, no menu)
 - PER-NOTE MODE (`2`): each note re-rendered with its own `1 прими · 2 отклони · 3 позже ·
   4 показать целиком`, plus `5 заменить <id>` on a judge-marked note, and its own recommendation;
   `4` renders the whole body, then re-asks that note. Answers come as «<номер> <цифра>» pairs.
+- RECOMMENDED-CHOICE — the per-note step closes with ONE DECISION under the notes, two chips:
+  `1 — по рекомендациям: <пары>`, the pairs spelled out from every note's own recommendation
+  («1 1, 2 1, 3 2»), and `2 — отвечу парами`. The note lines' mini-choices and these two chips
+  are one DECISION: a lone digit picks a chip, a «<номер> <цифра>» pair answers its note. Digit
+  `1` answers every note with its recommended digit, as if its pair were typed: `прими`,
+  `отклони` and `заменить <id>` resolve, `позже` makes no call and leaves the note queued,
+  `показать целиком` renders that note whole and re-asks it alone. Digit `2` makes no call, and
+  the pairs follow. Exactly one chip carries «← рекомендую»: `2` when a note's recommendation is
+  `заменить <id>`, the reason naming that note — a supersede retires an accepted note, so the
+  human answers it by its pair — and `1` otherwise.
 - JUDGE-SUPERSEDE — a card may carry the engine's judge line right under its cosine line
   (`resembles <id> (similarity …)` or `no close neighbor`), in one of three forms:
   `judge: <relation> <p> — recommends supersede of <id>`,
@@ -338,7 +348,10 @@ MENU-CONTEXT — compact replica (norm: dev's `### MENU-CONTEXT`):
   its OWN `{curation, 4, <its own recommendation position>, 1|2}`; a note whose menu carries the
   judge chip `5 заменить <id>` rides `{curation, 5, <its own recommendation position>, 1|2|5}` —
   the supersede resolve is stamped like an accept. The candidates' `remember` calls of Step 4
-  carry no payload: no menu preceded them.
+  carry no payload: no menu preceded them. The RECOMMENDED-CHOICE chip `1 — по рекомендациям`
+  stamps every resolve it makes with the IDENTICAL `{curation, 2, <позиция «← рекомендую» в
+  закрывающем меню>, 1}` — one digit, one decision, collapsed like a batch; `2 — отвечу парами`
+  makes no call.
 - NON-EVENTS (дословно): «позже / показать целиком / дальше / молчание → вызова нет, ничего не
   пишется» — never synthesize a call for coverage.
 - NEUTRALITY: agreement-цифры, coverage и menu-контекст никогда не рендерятся в тексты, где
