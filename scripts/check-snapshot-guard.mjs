@@ -1,10 +1,12 @@
 #!/usr/bin/env node
 // Self-test of scripts/check-contract-snapshots.mjs: the guard that holds the contract items of
-// the skills is itself proven here, on a toy skill inside a throwaway git repository. Each case
+// the skills is itself proven here, on a toy skill inside throwaway git repositories. Each case
 // names the guard's rule it proves (П1–П24 of the spec that introduced the guard), arranges the
 // toy, runs the real guard and pins its exit code and its named lines; a case that must write
 // nothing compares the whole toy tree before and after. After every case the toy is rebuilt from
-// the constants below, so no case leans on another.
+// the constants below, so no case leans on another. What a case needs at HEAD is committed once,
+// before the cases, into a repository of its own: a commit inside a case would move HEAD under
+// every case after it.
 //
 // Git runs without the caller's GIT_* variables and without global or system config, and never
 // above the workspace: an inherited GIT_DIR would aim the guard at the real repository, and a
@@ -61,6 +63,14 @@ const SECOND_RULE_SNAPSHOT = snapshotFile(
   '- SECOND-RULE — the neighbour rule says another thing.\n',
 );
 const snapshotPath = (id) => `${REGISTRY}/${id}.md`;
+const HIDDEN_AT_HEAD = {
+  [`${REGISTRY}/.DS_Store`]: 'finder',
+  [`${REGISTRY}/.trash/old.md`]: TOY_SNAPSHOTS['toy/tail'],
+  [`${REGISTRY}/toy/.keep`]: '',
+};
+const BROKEN_AT_HEAD = {
+  [`${REGISTRY}/toy/broken.md`]: 'a file with no header\n',
+};
 
 const isolatedGitEnvironment = (workspace) => ({
   ...Object.fromEntries(Object.entries(process.env).filter(([name]) => !name.startsWith('GIT_'))),
@@ -72,6 +82,9 @@ const isolatedGitEnvironment = (workspace) => ({
 const writeFile = (root, path, content) => {
   mkdirSync(dirname(join(root, path)), { recursive: true });
   writeFileSync(join(root, path), content);
+};
+const writeFiles = (root, files) => {
+  for (const [path, content] of Object.entries(files)) writeFile(root, path, content);
 };
 const writeToy = (root) => {
   rmSync(join(root, 'plugin'), { recursive: true, force: true });
@@ -434,6 +447,75 @@ const CASES = [
     exit: 0,
     lines: ['Contract snapshot check passed: 3 items match their snapshots'],
   },
+  {
+    name: 'С45 · П12 — a header without section:',
+    arrange: (root) => replaceOnce(root, snapshotPath('toy/tail'), 'section: ## Tail\n', ''),
+    exit: 2,
+    lines: ['scripts/fixtures/contract-items/toy/tail.md: no section: line names the heading'],
+  },
+  {
+    name: 'С46 · П11 — no registry directory at all',
+    arrange: (root) => rmSync(join(root, REGISTRY), { recursive: true }),
+    exit: 1,
+    lines: ['no contract item is registered under scripts/fixtures/contract-items — a guard that checks nothing must not pass'],
+  },
+  {
+    name: 'С47 · П12 — a file where the registry holds a skill directory',
+    arrange: (root) => writeFile(root, `${REGISTRY}/readme`, 'a stray file\n'),
+    exit: 2,
+    lines: ['scripts/fixtures/contract-items/readme: the registry holds one directory per skill'],
+  },
+  {
+    name: 'С48 · П12 — a directory where a skill holds a snapshot file',
+    arrange: (root) => writeFile(root, `${REGISTRY}/toy/nested.md/inner.md`, TOY_SNAPSHOTS['toy/tail']),
+    exit: 2,
+    lines: ['scripts/fixtures/contract-items/toy/nested.md: a snapshot is a file <item>.md'],
+  },
+  {
+    name: 'С49 · П12 — a snapshot file without .md',
+    arrange: (root) => writeFile(root, `${REGISTRY}/toy/notes`, TOY_SNAPSHOTS['toy/tail']),
+    exit: 2,
+    lines: ['scripts/fixtures/contract-items/toy/notes: a snapshot is a file <item>.md'],
+  },
+  {
+    name: 'С50 · П12 — a header value of blanks only',
+    arrange: (root) => replaceOnce(root, snapshotPath('toy/tail'), 'why: the closing paragraph of the toy', 'why:   '),
+    exit: 2,
+    lines: ['scripts/fixtures/contract-items/toy/tail.md: the header line «why:   » is none of section:, item:, why: with a value'],
+  },
+  {
+    name: 'С51 · П19 — an added snapshot the list names',
+    arrange: (root) => writeFile(root, snapshotPath('toy/second-rule'), SECOND_RULE_SNAPSHOT),
+    commandArguments: ['--changed-only=toy/second-rule'],
+    exit: 0,
+    lines: ['Contract snapshot check passed: 4 items match their snapshots, and the one snapshot changed against HEAD is named'],
+    unchanged: true,
+  },
+  {
+    name: 'С52 · П19 — a deleted snapshot the list names',
+    arrange: (root) => rmSync(join(root, snapshotPath('toy/tail'))),
+    commandArguments: ['--changed-only=toy/tail'],
+    exit: 0,
+    lines: ['Contract snapshot check passed: 2 items match their snapshots, and the one snapshot changed against HEAD is named'],
+    unchanged: true,
+  },
+  {
+    name: 'С53 · П18 — a deleted snapshot whose header at HEAD does not read',
+    directory: 'broken-at-head',
+    commandArguments: ['--changed-only='],
+    exit: 1,
+    lines: ['toy/broken: its snapshot is deleted against HEAD and --changed-only does not name it — the snapshot at HEAD names no why'],
+    unchanged: true,
+  },
+  {
+    name: 'С54 · П12 — hidden entries committed at HEAD are no snapshots',
+    directory: 'hidden-at-head',
+    arrange: (root) => writeFiles(root, HIDDEN_AT_HEAD),
+    commandArguments: ['--changed-only='],
+    exit: 0,
+    lines: ['Contract snapshot check passed: 3 items match their snapshots, and no snapshot changed against HEAD'],
+    unchanged: true,
+  },
 ];
 
 const workspace = realpathSync(mkdtempSync(join(tmpdir(), 'check-snapshot-guard-')));
@@ -444,6 +526,17 @@ const git = (repository, ...gitArguments) => {
   const result = run('git', gitArguments, repository);
   if (result.status !== 0) throw new Error(`git ${gitArguments.join(' ')} failed: ${result.stderr.trim()}`);
 };
+const commitToyWith = (repository, extraFiles) => {
+  writeToy(repository);
+  writeFiles(repository, extraFiles);
+  git(repository, 'init', '--quiet');
+  git(repository, 'config', 'user.name', 'self-test');
+  git(repository, 'config', 'user.email', 'self-test@example.invalid');
+  git(repository, 'config', 'core.autocrlf', 'false');
+  git(repository, 'add', '.');
+  git(repository, 'commit', '--quiet', '--message', 'toy contract');
+  writeToy(repository);
+};
 const guardIn = (directory) => (commandArguments) => {
   const result = run('node', [guardScript, ...commandArguments], directory);
   return { status: result.status, output: `${result.stdout}${result.stderr}` };
@@ -451,14 +544,9 @@ const guardIn = (directory) => (commandArguments) => {
 const failures = [];
 
 try {
-  const repository = join(workspace, 'repository');
-  writeToy(repository);
-  git(repository, 'init', '--quiet');
-  git(repository, 'config', 'user.name', 'self-test');
-  git(repository, 'config', 'user.email', 'self-test@example.invalid');
-  git(repository, 'config', 'core.autocrlf', 'false');
-  git(repository, 'add', '.');
-  git(repository, 'commit', '--quiet', '--message', 'toy contract');
+  commitToyWith(join(workspace, 'repository'), {});
+  commitToyWith(join(workspace, 'hidden-at-head'), HIDDEN_AT_HEAD);
+  commitToyWith(join(workspace, 'broken-at-head'), BROKEN_AT_HEAD);
   writeToy(join(workspace, 'no-git'));
   writeToy(join(workspace, 'no-commit'));
   git(join(workspace, 'no-commit'), 'init', '--quiet');
@@ -493,5 +581,5 @@ if (failures.length > 0) {
 }
 
 console.log(
-  `contract snapshot guard self-test passed: ${CASES.length} cases — a match, a word replaced, a tail cut, words appended, a re-wrap, an item inserted into a section unit and a neighbour of an item unit edited, a section and an item not found or doubled, a missing skill, an empty registry, a heading that only begins with the literal, malformed snapshots and hidden files left aside, nothing written on a red run, --update rewriting one body under its kept header and leaving the rest, refusing bad ids and writing all or none, changes against HEAD unnamed (modified, added, deleted) or named, an empty list, texts compared under --changed-only, an unknown id, no repository or no commit, an unknown flag, two flags and an id outside the grammar.`,
+  `contract snapshot guard self-test passed: ${CASES.length} cases — a match, a word replaced, a tail cut, words appended, a re-wrap, an item inserted into a section unit and a neighbour of an item unit edited, a section and an item not found or doubled, a missing skill, an empty or missing registry, a heading that only begins with the literal, malformed snapshots and headers, a stray file or directory in the registry, hidden files left aside in the tree and at HEAD, nothing written on a red run, --update rewriting one body under its kept header and leaving the rest, refusing bad ids and writing all or none, changes against HEAD unnamed (modified, added, deleted, a header at HEAD that does not read) or named (modified, added, deleted), an empty list, texts compared under --changed-only, an unknown id, no repository or no commit, an unknown flag, two flags and an id outside the grammar.`,
 );

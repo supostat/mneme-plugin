@@ -15,10 +15,10 @@
 // literals at a line start, followed by neither a letter, a digit nor a dash; the heading stands
 // once in the skill, the opener once in that section. Without `item:` the unit is the whole
 // section, with it the one list item. Texts compare after whitespace is collapsed; a hidden
-// entry of the registry (a name opening with a dot, such as Finder's .DS_Store) is no snapshot. Ids are
-// <skill>/<item>, comma-separated, lowercase letters, digits and dashes. --update locates every
-// id before it writes anything and keeps each header byte for byte. --changed-only= with an empty
-// value says no snapshot changes.
+// entry of the registry (a name opening with a dot, such as Finder's .DS_Store) is no snapshot,
+// in the tree or at HEAD. Ids are <skill>/<item>, comma-separated, lowercase letters, digits and
+// dashes. --update locates every id before it writes anything and keeps each header byte for
+// byte. --changed-only= with an empty value says no snapshot changes.
 //
 // Exit 0 — every snapshot matches (and every change is named); 1 — a text differs, a place is not
 // found or found twice, a skill is missing, the registry is empty, a change is not named; 2 — a
@@ -100,10 +100,10 @@ const snapshotOf = (content) => {
   };
 };
 
-const isHidden = (entry) => entry.name.startsWith('.');
+const isHiddenName = (name) => name.startsWith('.');
 const entriesOf = (directory) =>
   readdirSync(directory, { withFileTypes: true })
-    .filter((entry) => !isHidden(entry))
+    .filter((entry) => !isHiddenName(entry.name))
     .sort((left, right) => left.name.localeCompare(right.name));
 
 const readRegistry = () => {
@@ -195,6 +195,7 @@ const updateBodies = (snapshots, ids) => {
 };
 
 const git = (...gitArguments) => execFileSync('git', gitArguments, { stdio: ['ignore', 'pipe', 'pipe'] });
+const liesUnderHiddenEntry = (registryPath) => registryPath.split('/').some(isHiddenName);
 
 const headContentsById = () => {
   try {
@@ -207,9 +208,12 @@ const headContentsById = () => {
   } catch {
     refuseCall(['--changed-only compares the snapshots with HEAD, and the repository has no commit yet']);
   }
-  const paths = git('ls-tree', '-r', '--name-only', '-z', 'HEAD', '--', REGISTRY_DIRECTORY)
-    .toString('utf8').split('\0').filter((path) => path !== '');
-  return new Map(paths.map((path) => [path.slice(REGISTRY_DIRECTORY.length + 1).replace(/\.md$/, ''), git('show', `HEAD:${path}`)]));
+  const registryPaths = git('ls-tree', '-r', '--name-only', '-z', 'HEAD', '--', REGISTRY_DIRECTORY)
+    .toString('utf8').split('\0').filter((path) => path !== '')
+    .map((path) => path.slice(REGISTRY_DIRECTORY.length + 1))
+    .filter((registryPath) => !liesUnderHiddenEntry(registryPath));
+  return new Map(registryPaths.map((registryPath) =>
+    [registryPath.replace(/\.md$/, ''), git('show', `HEAD:${REGISTRY_DIRECTORY}/${registryPath}`)]));
 };
 
 const changesOf = (snapshots, headContents) => {
