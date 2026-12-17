@@ -5,11 +5,13 @@ import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSy
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { GATE_STEPS } from './run-gates.mjs';
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const RUNNER_NAME = 'run-opencode-guards.sh';
 const RUNNER_FILE = join(repoRoot, 'scripts', RUNNER_NAME);
 const NPM_TEST_STEP = `sh scripts/${RUNNER_NAME}`;
+const NPM_TEST_COMMAND = 'node scripts/run-gates.mjs';
 const SKIP_LINE = 'run-opencode-guards: пропущено — opencode не найден на PATH';
 const GUARD_NAMES = ['check-opencode-contract', 'check-opencode-live'];
 const SYSTEM_PATH = '/usr/bin:/bin';
@@ -69,8 +71,11 @@ try {
     exitCode: 1,
     ranGuards: GUARD_NAMES,
   });
-  const npmTestSteps = JSON.parse(readFileSync(join(repoRoot, 'package.json'), 'utf8')).scripts.test.split(' && ');
-  if (!npmTestSteps.includes(NPM_TEST_STEP)) {
+  const npmTest = JSON.parse(readFileSync(join(repoRoot, 'package.json'), 'utf8')).scripts.test;
+  if (npmTest !== NPM_TEST_COMMAND) {
+    failures.push(`WIRED: npm test runs «${npmTest}», not «${NPM_TEST_COMMAND}», so the gate chain that holds the OpenCode guards is not what npm test runs`);
+  }
+  if (!GATE_STEPS.includes(NPM_TEST_STEP)) {
     failures.push(`WIRED: npm test does not run «${NPM_TEST_STEP}», so the OpenCode guards would go stale unnoticed`);
   }
 } finally {
