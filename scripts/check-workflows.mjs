@@ -107,6 +107,12 @@ requireMarker(
 requireMarker(
   ciPath,
   ci,
+  'shellcheck plugin/scripts/design-lint-hook.sh',
+  'the design-lint hook wrapper shellcheck gate must run in CI',
+);
+requireMarker(
+  ciPath,
+  ci,
   'shellcheck plugin/scripts/design-server.sh',
   'the design-server launcher shellcheck gate must run in CI',
 );

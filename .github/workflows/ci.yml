@@ -31,6 +31,9 @@ jobs:
       - name: Diary hook wrapper is shellcheck-clean
         run: shellcheck plugin/scripts/diary-due.sh
 
+      - name: Design-lint hook wrapper is shellcheck-clean
+        run: shellcheck plugin/scripts/design-lint-hook.sh
+
       - name: Design-server launcher is shellcheck-clean
         run: shellcheck plugin/scripts/design-server.sh
 

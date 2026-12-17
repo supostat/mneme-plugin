@@ -14,7 +14,7 @@ plugin/                # ← the installable bundle; the marketplace source poin
     plugin.json        # MCP server declaration: command → bin/launch.sh
   skills/              # /mneme:prompt, /mneme:setup, /mneme:grill, /mneme:grill-agent, /mneme:arch, /mneme:plan, /mneme:design, /mneme:design-server, /mneme:fix, /mneme:migrate, /mneme:dev, /mneme:resume, /mneme:map, /mneme:diary
   hooks/
-    hooks.json         # SessionStart → launch.sh --warm (cache pre-warm) + session-orient.sh (orientation line); UserPromptSubmit → diary-due.sh (diary line); PostToolUse (Edit|Write|MultiEdit) and Stop → design-lint.mjs --hook (design advisory)
+    hooks.json         # SessionStart → launch.sh --warm (cache pre-warm) + session-orient.sh (orientation line); UserPromptSubmit → diary-due.sh (diary line); PostToolUse (Edit|Write|MultiEdit) and Stop → design-lint-hook.sh (design advisory)
   scripts/             # hook wrappers, design-lint and the design checkers, project-graph.mjs, session-tokens.mjs, design-server.sh — run by hooks and skills
   commands/            # reserved, empty
   bin/
@@ -60,7 +60,8 @@ pin or any other failure means silence: empty stdout, exit 0, the prompt never
 waits.
 
 PostToolUse (after Edit, Write or MultiEdit) and Stop run
-`scripts/design-lint.mjs --hook` only in a project that has a `design/`
+`scripts/design-lint-hook.sh`, and through it `design-lint.mjs --hook`, only
+in a project that has a `design/`
 directory. The findings reach the agent as `additionalContext` — an advisory,
 never a block — and a finding already shown in the session is not repeated.
 Without node on PATH the hook prints a one-time `systemMessage` instead,
