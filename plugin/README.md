@@ -14,7 +14,8 @@ plugin/                # ← the installable bundle; the marketplace source poin
     plugin.json        # MCP server declaration: command → bin/launch.sh
   skills/              # /mneme:prompt, /mneme:setup, /mneme:grill, /mneme:grill-agent, /mneme:arch, /mneme:plan, /mneme:design, /mneme:design-server, /mneme:fix, /mneme:migrate, /mneme:dev, /mneme:resume, /mneme:map, /mneme:diary
   hooks/
-    hooks.json         # SessionStart → launch.sh --warm (cache pre-warm) + session-orient.sh (orientation line); UserPromptSubmit → diary-due.sh (diary line)
+    hooks.json         # SessionStart → launch.sh --warm (cache pre-warm) + session-orient.sh (orientation line); UserPromptSubmit → diary-due.sh (diary line); PostToolUse (Edit|Write|MultiEdit) and Stop → design-lint.mjs --hook (design advisory)
+  scripts/             # hook wrappers, design-lint and the design checkers, project-graph.mjs, session-tokens.mjs, design-server.sh — run by hooks and skills
   commands/            # reserved, empty
   bin/
     launch.sh          # POSIX sh launcher: local dev build → cached pinned release
@@ -39,9 +40,10 @@ on a cache miss — SHA256 is verified **before** `chmod +x`, installs are atomi
 hook uses it to pre-fill the cache. Any other arguments are forwarded to the
 binary as they are. Every failure is a named stderr line.
 
-A second SessionStart command prints the orientation line: guarded by
-`[ -d "$HOME/.mneme" ] || exit 0` so a machine without mneme corpora spawns
-nothing, `scripts/session-orient.sh` runs `launch.sh survey --brief` and wraps
+A second SessionStart command prints the orientation line: guarded by a
+corpus manifest, `$HOME/.mneme/*/manifest.json`, so a machine without a mneme
+corpus spawns nothing — the engine cache `$HOME/.mneme/bin` alone does not
+count — `scripts/session-orient.sh` runs `launch.sh survey --brief` and wraps
 the engine's one-line survey of the current branch — byte for byte — into
 `additionalContext` (for the agent) and `systemMessage` (for you). No
 unfinished run on this branch, a detached HEAD, no corpus, no pin or any other
@@ -57,6 +59,13 @@ acting on it. Nothing to note, an engine without the subcommand, no corpus, no
 pin or any other failure means silence: empty stdout, exit 0, the prompt never
 waits.
 
+PostToolUse (after Edit, Write or MultiEdit) and Stop run
+`scripts/design-lint.mjs --hook` only in a project that has a `design/`
+directory. The findings reach the agent as `additionalContext` — an advisory,
+never a block — and a finding already shown in the session is not repeated.
+Without node on PATH the hook prints a one-time `systemMessage` instead,
+remembered by the marker `$HOME/.mneme/design-lint-no-node`.
+
 ## Versioning
 
 The `version` field in `plugin.json` is maintained by automation: the
@@ -70,7 +79,7 @@ The pin's `plugin_version` must equal `plugin.json`'s version —
 
 `npm test` at the repo root runs the whole dependency-free gate chain:
 manifest validation, skill-name rules, release-pin rules, workflow structure,
-README invariants, the launcher's ten mocked scenarios and the orientation
+README invariants, the launcher's fourteen mocked scenarios and the orientation
 hook's and the diary hook's guard, JSON and real-launcher chain. During local
 iteration `npm run reinstall` re-copies the working tree into the installed
 plugin; `/reload-plugins` picks it up in-session.
