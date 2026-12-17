@@ -78,7 +78,8 @@ The pin's `plugin_version` must equal `plugin.json`'s version —
 
 ## Verifying
 
-`npm test` at the repo root runs the whole dependency-free gate chain:
+`npm test` at the repo root runs the whole dependency-free gate chain, listed
+step by step in `scripts/run-gates.mjs` and stopped at the first red step:
 manifest validation, skill-name rules, release-pin rules, workflow structure,
 README invariants, the launcher's fourteen mocked scenarios and the orientation
 hook's and the diary hook's guard, JSON and real-launcher chain. During local
