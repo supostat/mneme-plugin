@@ -1,0 +1,1068 @@
+{
+  "recordedAt": "57b7f00de2b84897335c5353575950d101368430",
+  "manifests": {
+    "parsed": [
+      ".claude-plugin/marketplace.json",
+      "plugin/.claude-plugin/plugin.json",
+      "plugin/hooks/hooks.json",
+      "plugin/bin/release.json",
+      "figura/.claude-plugin/plugin.json",
+      "figura/bin/release.json",
+      "package.json",
+      "opencode/package.json",
+      "plugin/skills/arch/SKILL.md",
+      "plugin/skills/design/SKILL.md",
+      "plugin/skills/design-server/SKILL.md",
+      "plugin/skills/dev/SKILL.md",
+      "plugin/skills/diary/SKILL.md",
+      "plugin/skills/fix/SKILL.md",
+      "plugin/skills/grill/SKILL.md",
+      "plugin/skills/grill-agent/SKILL.md",
+      "plugin/skills/map/SKILL.md",
+      "plugin/skills/migrate/SKILL.md",
+      "plugin/skills/plan/SKILL.md",
+      "plugin/skills/prompt/SKILL.md",
+      "plugin/skills/resume/SKILL.md",
+      "plugin/skills/setup/SKILL.md",
+      "figura/skills/document/SKILL.md",
+      "opencode/skills/mneme-diary/SKILL.md",
+      "opencode/skills/mneme-prompt/SKILL.md",
+      ".claude/skills/skill-contract-change/SKILL.md",
+      "opencode/command/mneme-arch.md",
+      "opencode/command/mneme-design-server.md",
+      "opencode/command/mneme-design.md",
+      "opencode/command/mneme-dev.md",
+      "opencode/command/mneme-diary.md",
+      "opencode/command/mneme-fix.md",
+      "opencode/command/mneme-grill-agent.md",
+      "opencode/command/mneme-grill.md",
+      "opencode/command/mneme-map.md",
+      "opencode/command/mneme-migrate.md",
+      "opencode/command/mneme-plan.md",
+      "opencode/command/mneme-prompt.md",
+      "opencode/command/mneme-resume.md",
+      "opencode/command/mneme-setup.md"
+    ],
+    "errors": []
+  },
+  "references": {
+    "checked": 97,
+    "missing": []
+  },
+  "contracts": {
+    "marketplace": {
+      "name": "mneme-marketplace",
+      "owner": {
+        "name": "Igor Pugachev",
+        "email": "i.pugachev@gmail.com"
+      },
+      "plugins": [
+        {
+          "name": "mneme",
+          "source": "./plugin",
+          "description": "Persistent cross-project memory for Claude Code, packaged as a plugin.",
+          "category": "productivity"
+        },
+        {
+          "name": "figura",
+          "source": "./figura",
+          "description": "Technical A4 PDF documents with D2 diagrams for Claude Code: one HTML source, one theme for the page and the diagrams, and a layout check before every build.",
+          "category": "documentation"
+        }
+      ]
+    },
+    "plugins": {
+      "plugin": {
+        "name": "mneme",
+        "description": "Installable mneme MCP server for Claude Code: persistent cross-project memory (remember / recall with staging), shipped as a self-contained compiled binary.",
+        "author": {
+          "name": "Igor Pugachev",
+          "email": "i.pugachev@gmail.com"
+        },
+        "mcpServers": {
+          "memory": {
+            "command": "${CLAUDE_PLUGIN_ROOT}/bin/launch.sh"
+          }
+        },
+        "version": "0.2.81"
+      },
+      "figura": {
+        "name": "figura",
+        "description": "Technical A4 PDF documents with D2 diagrams for Claude Code: one HTML source, one theme for the page and the diagrams, and a layout check before every build.",
+        "author": {
+          "name": "Igor Pugachev",
+          "email": "i.pugachev@gmail.com"
+        },
+        "version": "0.1.5"
+      }
+    },
+    "hooks": {
+      "SessionStart": [
+        {
+          "matcher": null,
+          "hooks": [
+            {
+              "type": "command",
+              "timeout": 120,
+              "statusMessage": "Warming the mneme engine cache"
+            },
+            {
+              "type": "command",
+              "timeout": 15,
+              "statusMessage": "mneme: orientation line for this branch"
+            }
+          ]
+        }
+      ],
+      "PostToolUse": [
+        {
+          "matcher": "Edit|Write|MultiEdit",
+          "hooks": [
+            {
+              "type": "command",
+              "timeout": 5,
+              "statusMessage": "design-lint: checking the edited design file"
+            }
+          ]
+        }
+      ],
+      "Stop": [
+        {
+          "matcher": null,
+          "hooks": [
+            {
+              "type": "command",
+              "timeout": 15,
+              "statusMessage": "design-lint: sweeping design/ for drift"
+            }
+          ]
+        }
+      ],
+      "UserPromptSubmit": [
+        {
+          "matcher": null,
+          "hooks": [
+            {
+              "type": "command",
+              "timeout": 2,
+              "statusMessage": "mneme: diary line for this prompt"
+            }
+          ]
+        }
+      ]
+    },
+    "skills": {
+      "plugin/skills/arch/SKILL.md": {
+        "name": "arch",
+        "description": "Read-only architecture analysis — 2-3 solutions with trade-offs, one recommended. Use when designing a component or scoping a refactor.",
+        "allowedTools": [
+          "Read",
+          "Grep",
+          "mcp__plugin_mneme_memory__recall",
+          "mcp__plugin_mneme_memory__remember",
+          "mcp__plugin_mneme_memory__map_list"
+        ],
+        "disableModelInvocation": true,
+        "mcpToolsNamed": [
+          "map_delete",
+          "map_list",
+          "map_put",
+          "recall",
+          "remember"
+        ],
+        "memoryWritingGrants": [
+          "remember"
+        ],
+        "sha256": "3d6f67e70df2fca47026c911bc3d4dc79086a1b5b26d5ce1b0e3a704cf9cbe39"
+      },
+      "plugin/skills/design/SKILL.md": {
+        "name": "design",
+        "description": "design UI pages as HTML or JSON etalons before any code",
+        "allowedTools": [
+          "Read",
+          "Grep",
+          "Write",
+          "Edit",
+          "Bash",
+          "mcp__plugin_mneme_memory__recall",
+          "mcp__plugin_mneme_memory__remember",
+          "mcp__plugin_mneme_memory__staging_list",
+          "mcp__plugin_mneme_memory__staging_resolve"
+        ],
+        "disableModelInvocation": true,
+        "mcpToolsNamed": [
+          "recall",
+          "remember",
+          "staging_list",
+          "staging_resolve"
+        ],
+        "memoryWritingGrants": [
+          "remember",
+          "staging_resolve"
+        ],
+        "sha256": "e9909d65f0a9f85b11bd0978f3f3cebe193e63bfc2ae92765adadf4cf8b9a6e3"
+      },
+      "plugin/skills/design-server/SKILL.md": {
+        "name": "design-server",
+        "description": "start, stop or inspect the Melete design server for the current project and hand back its chat URL",
+        "allowedTools": [
+          "Read",
+          "Bash"
+        ],
+        "disableModelInvocation": true,
+        "mcpToolsNamed": [
+          "recall",
+          "remember",
+          "staging_list",
+          "staging_resolve",
+          "workflow_start",
+          "workflow_step"
+        ],
+        "memoryWritingGrants": [],
+        "sha256": "cbaef0a630827c3932756f32ec22d0914bd055796bf1f90a21439b4cba39f4c1"
+      },
+      "plugin/skills/dev/SKILL.md": {
+        "name": "dev",
+        "description": "orchestrate a development workflow through phases",
+        "allowedTools": [
+          "mcp__plugin_mneme_memory__workflow_start",
+          "mcp__plugin_mneme_memory__workflow_step",
+          "mcp__plugin_mneme_memory__map_list",
+          "Read",
+          "Edit",
+          "Write",
+          "Bash",
+          "Grep",
+          "mcp__plugin_mneme_memory__workflow_spec"
+        ],
+        "disableModelInvocation": true,
+        "mcpToolsNamed": [
+          "map_delete",
+          "map_list",
+          "map_put",
+          "notes_list",
+          "recall",
+          "remember",
+          "staging_list",
+          "staging_resolve",
+          "stats",
+          "workflow_spec",
+          "workflow_start",
+          "workflow_step"
+        ],
+        "memoryWritingGrants": [
+          "workflow_start",
+          "workflow_step"
+        ],
+        "sha256": "44a29b1b8ca202f1235c20f335e3164994d2df3fb2c7e6f8013f99c9d360c00a"
+      },
+      "plugin/skills/diary/SKILL.md": {
+        "name": "diary",
+        "description": "agent diary — a retro on a finished workflow run (`run <id>`) or on this session: diary_facts, a recall of what memory already holds, four evidence-backed questions, one staged note per reusable answer, a digit curation menu. Invoke when a hook line prefixed `diary:` is in context and the task is at a natural pause (a run terminal rendered, a commit made, the user's request fully answered — never mid-step), or when the user explicitly asks for a diary or a retro",
+        "allowedTools": [
+          "Read",
+          "Grep",
+          "Bash",
+          "mcp__plugin_mneme_memory__diary_facts",
+          "mcp__plugin_mneme_memory__recall",
+          "mcp__plugin_mneme_memory__remember",
+          "mcp__plugin_mneme_memory__staging_list",
+          "mcp__plugin_mneme_memory__staging_resolve",
+          "mcp__plugin_mneme_memory__notes_list"
+        ],
+        "disableModelInvocation": false,
+        "mcpToolsNamed": [
+          "diary_facts",
+          "map_delete",
+          "map_put",
+          "notes_list",
+          "recall",
+          "remember",
+          "staging_list",
+          "staging_resolve",
+          "workflow_abandon",
+          "workflow_migrate",
+          "workflow_start",
+          "workflow_step"
+        ],
+        "memoryWritingGrants": [
+          "remember",
+          "staging_resolve"
+        ],
+        "sha256": "5fff1141b06325029f3d433a2e12b84455141973a5b40779de8ee8a6d4181770"
+      },
+      "plugin/skills/fix/SKILL.md": {
+        "name": "fix",
+        "description": "bug diagnosis entry: reproduce with a red test, minimize, fan out hypotheses for a digit choice, emit a one-phase FIX spec whose gate is the regression test; never fixes code itself",
+        "allowedTools": [
+          "Read",
+          "Grep",
+          "Bash",
+          "mcp__plugin_mneme_memory__recall",
+          "Write",
+          "mcp__plugin_mneme_memory__workflow_migrate",
+          "mcp__plugin_mneme_memory__workflow_abandon",
+          "mcp__plugin_mneme_memory__remember",
+          "mcp__plugin_mneme_memory__staging_list",
+          "mcp__plugin_mneme_memory__staging_resolve",
+          "mcp__plugin_mneme_memory__notes_list"
+        ],
+        "disableModelInvocation": true,
+        "mcpToolsNamed": [
+          "notes_list",
+          "recall",
+          "remember",
+          "staging_list",
+          "staging_resolve",
+          "workflow_abandon",
+          "workflow_migrate",
+          "workflow_start",
+          "workflow_step"
+        ],
+        "memoryWritingGrants": [
+          "workflow_migrate",
+          "workflow_abandon",
+          "remember",
+          "staging_resolve"
+        ],
+        "sha256": "4dba378faef0604402a5ea4ca88bf275071f3037bfe6446cadf41f2e9ae33ad6"
+      },
+      "plugin/skills/grill/SKILL.md": {
+        "name": "grill",
+        "description": "relentless requirements interrogation: extract unstated decisions question by question, map the decision tree, finalize a protocol file for /mneme:plan; never proposes solution options",
+        "allowedTools": [
+          "Read",
+          "Grep",
+          "mcp__plugin_mneme_memory__recall",
+          "Write"
+        ],
+        "disableModelInvocation": true,
+        "mcpToolsNamed": [
+          "recall",
+          "remember",
+          "workflow_start",
+          "workflow_step"
+        ],
+        "memoryWritingGrants": [],
+        "sha256": "27e84869dd1fa84a7123dca6cabde53be8b4fe53a7c4d43592571561b5d3d1d4"
+      },
+      "plugin/skills/grill-agent/SKILL.md": {
+        "name": "grill-agent",
+        "description": "automated interrogation with a grounded respondent: the interviewer walks the decision tree while a fresh per-round Task spawn answers FACT questions with file:line evidence; DECISION questions stop for the user; finalizes a provenance-tagged protocol file like grill",
+        "allowedTools": [
+          "Read",
+          "Grep",
+          "Bash",
+          "Task",
+          "mcp__plugin_mneme_memory__recall",
+          "Write",
+          "mcp__plugin_mneme_memory__remember",
+          "mcp__plugin_mneme_memory__staging_list",
+          "mcp__plugin_mneme_memory__staging_resolve"
+        ],
+        "disableModelInvocation": true,
+        "mcpToolsNamed": [
+          "recall",
+          "remember",
+          "staging_list",
+          "staging_resolve"
+        ],
+        "memoryWritingGrants": [
+          "remember",
+          "staging_resolve"
+        ],
+        "sha256": "a87ed970915712ad50cb02e9b2c4376dca1b52d86265cb4003a09e29d76954a5"
+      },
+      "plugin/skills/map/SKILL.md": {
+        "name": "map",
+        "description": "build or refresh the project map section by section — a static graph script clusters the files, a fresh subagent describes each cluster, and every domain or flow is written to the engine only on the user's digit",
+        "allowedTools": [
+          "Read",
+          "Grep",
+          "Bash",
+          "Task",
+          "mcp__plugin_mneme_memory__map_list",
+          "mcp__plugin_mneme_memory__diary_facts",
+          "mcp__plugin_mneme_memory__map_put",
+          "mcp__plugin_mneme_memory__map_delete",
+          "mcp__plugin_mneme_memory__workflow_spec"
+        ],
+        "disableModelInvocation": true,
+        "mcpToolsNamed": [
+          "diary_facts",
+          "map_delete",
+          "map_list",
+          "map_put",
+          "recall",
+          "remember",
+          "workflow_spec"
+        ],
+        "memoryWritingGrants": [
+          "map_put",
+          "map_delete"
+        ],
+        "sha256": "346c06fc8a74253332949054458bbe26cc845f6b556b0d09933939944ee74ed8"
+      },
+      "plugin/skills/migrate/SKILL.md": {
+        "name": "migrate",
+        "description": "convert an externally-authored spec into runnable workflow phase files and render the graph map with boundary candidates, without running anything",
+        "allowedTools": [
+          "Read",
+          "Bash",
+          "mcp__plugin_mneme_memory__workflow_migrate",
+          "mcp__plugin_mneme_memory__workflow_abandon"
+        ],
+        "disableModelInvocation": true,
+        "mcpToolsNamed": [
+          "recall",
+          "remember",
+          "workflow_abandon",
+          "workflow_migrate",
+          "workflow_start",
+          "workflow_step"
+        ],
+        "memoryWritingGrants": [
+          "workflow_migrate",
+          "workflow_abandon"
+        ],
+        "sha256": "89f23cf187b61ec7d1d32d72270699ffc4ebbf50c214dc6b504e60d5f0296713"
+      },
+      "plugin/skills/plan/SKILL.md": {
+        "name": "plan",
+        "description": "turn a task described in words into a reviewed delta-spec through option fan and user confirmation",
+        "allowedTools": [
+          "Read",
+          "Grep",
+          "Bash",
+          "mcp__plugin_mneme_memory__recall",
+          "mcp__plugin_mneme_memory__map_list",
+          "mcp__plugin_mneme_memory__remember",
+          "mcp__plugin_mneme_memory__workflow_migrate",
+          "mcp__plugin_mneme_memory__workflow_abandon",
+          "mcp__plugin_mneme_memory__staging_list",
+          "mcp__plugin_mneme_memory__staging_resolve",
+          "mcp__plugin_mneme_memory__notes_list",
+          "Write"
+        ],
+        "disableModelInvocation": true,
+        "mcpToolsNamed": [
+          "map_delete",
+          "map_list",
+          "map_put",
+          "notes_list",
+          "recall",
+          "remember",
+          "staging_list",
+          "staging_resolve",
+          "workflow_abandon",
+          "workflow_migrate"
+        ],
+        "memoryWritingGrants": [
+          "remember",
+          "workflow_migrate",
+          "workflow_abandon",
+          "staging_resolve"
+        ],
+        "sha256": "a41ea0ad9ded1973bde743bf974dc82e1240ff08f334a8740a01cf253e12aa65"
+      },
+      "plugin/skills/prompt/SKILL.md": {
+        "name": "prompt",
+        "description": "compose a correct /mneme:* command from the user's own words — pick the command by one route table, write it on one line in that command's template, check it (одна задача, только принятые решения, нет фаз и шагов, контекст раскрыт, команда существует) and print it without running it. Invoke when the user asks for a mneme command in words («дай промпт для mneme:…», «сделаем через mneme», «какой командой mneme это сделать») and before writing into a reply any /mneme: command that no skill's finale printed in this session",
+        "allowedTools": [
+          "Read",
+          "Grep",
+          "Bash"
+        ],
+        "disableModelInvocation": false,
+        "mcpToolsNamed": [],
+        "memoryWritingGrants": [],
+        "sha256": "a8d8d2bf4793d90f1b0f84783058f5058fb46ee40b4857e84710c897c0c7d9c9"
+      },
+      "plugin/skills/resume/SKILL.md": {
+        "name": "resume",
+        "description": "orient on the current branch's run and stop — one read-only workflow_survey call plus the run's spec from workflow_spec, rendered as a closed/ready/blocked map with the command to continue, without acting",
+        "allowedTools": [
+          "mcp__plugin_mneme_memory__workflow_survey",
+          "mcp__plugin_mneme_memory__workflow_spec"
+        ],
+        "disableModelInvocation": true,
+        "mcpToolsNamed": [
+          "recall",
+          "remember",
+          "staging_list",
+          "staging_resolve",
+          "workflow_abandon",
+          "workflow_migrate",
+          "workflow_spec",
+          "workflow_start",
+          "workflow_step",
+          "workflow_survey"
+        ],
+        "memoryWritingGrants": [],
+        "sha256": "17c5352abac0dcbe3aaadf9b608db711566f0d433e1471a628418f04b7f56adb"
+      },
+      "plugin/skills/setup/SKILL.md": {
+        "name": "setup",
+        "description": "one-time per-repo onboarding checkup: diagnose the wired mneme surface without questions, offer digit-gated fixes (CLAUDE.md criteria block, first commit, embedder upgrade, dedup judge), and walk the first note through the human staging gate; FTS mode is a declared entry level; the adopt mode merges a corpus that drifted apart and puts the judge's retire candidates before the human",
+        "allowedTools": [
+          "Read",
+          "Grep",
+          "Bash",
+          "Write",
+          "Edit",
+          "mcp__plugin_mneme_memory__recall",
+          "mcp__plugin_mneme_memory__remember",
+          "mcp__plugin_mneme_memory__stats",
+          "mcp__plugin_mneme_memory__staging_list",
+          "mcp__plugin_mneme_memory__staging_resolve",
+          "mcp__plugin_mneme_memory__notes_list",
+          "mcp__plugin_mneme_memory__corpus_adopt",
+          "mcp__plugin_mneme_memory__note_retire"
+        ],
+        "disableModelInvocation": true,
+        "mcpToolsNamed": [
+          "corpus_adopt",
+          "note_retire",
+          "notes_list",
+          "recall",
+          "remember",
+          "staging_list",
+          "staging_resolve",
+          "stats"
+        ],
+        "memoryWritingGrants": [
+          "remember",
+          "staging_resolve",
+          "corpus_adopt",
+          "note_retire"
+        ],
+        "sha256": "fd6aafb7b8b63f307c6c496f85f9a152b4c347b4bd2da390464442dae1ddd830"
+      },
+      "figura/skills/document/SKILL.md": {
+        "name": "document",
+        "description": "Builds technical A4 PDF documents with D2 diagrams (architecture, sequence, mapping, ERD, flowchart and state) from one HTML source, checks every diagram against the page and previews every page. Use it when the user asks for a PDF, a document, a spec with flowcharts or sequence diagrams, or an ERD of a database or an ORM schema.",
+        "allowedTools": [
+          "Read",
+          "Write",
+          "Edit",
+          "Bash"
+        ],
+        "disableModelInvocation": false,
+        "mcpToolsNamed": [],
+        "memoryWritingGrants": [],
+        "sha256": "3831ed8887f45dfb22901a94f1c530760243d39daa261b08e40a88c3ed13cda1"
+      },
+      "opencode/skills/mneme-diary/SKILL.md": {
+        "name": "mneme-diary",
+        "description": "agent diary — a retro on a finished workflow run (`run <id>`) or on this session: diary_facts, a recall of what memory already holds, four evidence-backed questions, one staged note per reusable answer, a digit curation menu. Invoke when a hook line prefixed `diary:` is in context and the task is at a natural pause (a run terminal rendered, a commit made, the user's request fully answered — never mid-step), or when the user explicitly asks for a diary or a retro",
+        "allowedTools": null,
+        "disableModelInvocation": false,
+        "mcpToolsNamed": [
+          "diary_facts",
+          "map_delete",
+          "map_put",
+          "notes_list",
+          "recall",
+          "remember",
+          "staging_list",
+          "staging_resolve",
+          "workflow_abandon",
+          "workflow_migrate",
+          "workflow_start",
+          "workflow_step"
+        ],
+        "memoryWritingGrants": [],
+        "sha256": "36e0a29b789afd4aec9e3a49d21dcbba41535e61c742d4321514248e496c9f0b"
+      },
+      "opencode/skills/mneme-prompt/SKILL.md": {
+        "name": "mneme-prompt",
+        "description": "compose a correct /mneme-* command from the user's own words — pick the command by one route table, write it on one line in that command's template, check it (одна задача, только принятые решения, нет фаз и шагов, контекст раскрыт, команда существует) and print it without running it. Invoke when the user asks for a mneme command in words («дай промпт для mneme:…», «сделаем через mneme», «какой командой mneme это сделать») and before writing into a reply any /mneme- command that no skill's finale printed in this session",
+        "allowedTools": null,
+        "disableModelInvocation": false,
+        "mcpToolsNamed": [],
+        "memoryWritingGrants": [],
+        "sha256": "b1908f01063ba73ddb603427e45a6cc57188e5bf879070a5f71240d9677be40f"
+      },
+      ".claude/skills/skill-contract-change/SKILL.md": {
+        "name": "skill-contract-change",
+        "description": "Change a contract of a mneme plugin skill — a rule in plugin/skills/*/SKILL.md and its replicas in sibling skills — or any guard that reads a skill's text (the snapshot guard scripts/check-contract-snapshots.mjs with its snapshots in scripts/fixtures/contract-items, scripts/check-skill-handoff.mjs, an end-to-end check such as scripts/check-map-handoff-flow.mjs), and prove that the guards go red on the break: snapshots hold the items whole, mutations prove the checks. Use when a skill rule is added, reworded or moved, when a replica of a rule is touched, when a contract item is registered or its snapshot changes, or when a check that reads skill text is added or changed.",
+        "allowedTools": null,
+        "disableModelInvocation": false,
+        "mcpToolsNamed": [
+          "recall"
+        ],
+        "memoryWritingGrants": [],
+        "sha256": "5013742fb6e48ea300c4b90b68dad0ff5f915d3d9b8375be3a26cbe122d7aaf1"
+      }
+    },
+    "opencodeCommands": {
+      "opencode/command/mneme-arch.md": {
+        "description": "Read-only architecture analysis — 2-3 solutions with trade-offs, one recommended. Use when designing a component or scoping a refactor.",
+        "sha256": "19271a6384a425bec3464a78507e1a1ef51689f09eace55f3cec8d5256b29426"
+      },
+      "opencode/command/mneme-design-server.md": {
+        "description": "start, stop or inspect the Melete design server for the current project and hand back its chat URL",
+        "sha256": "fb7a8eaa512c50fa2f04d5e79f07876c72b39c94a3712af4481505644d4b8f99"
+      },
+      "opencode/command/mneme-design.md": {
+        "description": "design UI pages as HTML or JSON etalons before any code",
+        "sha256": "f2464dafd05a5f57bc37986e462000eb2ff3184941af7bee583c14033e187066"
+      },
+      "opencode/command/mneme-dev.md": {
+        "description": "orchestrate a development workflow through phases",
+        "sha256": "b9168dac6eb63ff2f04fdb92b4a10cd65e2086cafb2b35288ef7eea0b2267961"
+      },
+      "opencode/command/mneme-diary.md": {
+        "description": "agent diary — a retro on a finished workflow run (`run <id>`) or on this session: diary_facts, a recall of what memory already holds, four evidence-backed questions, one staged note per reusable answer, a digit curation menu. Invoke when a hook line prefixed `diary:` is in context and the task is at a natural pause (a run terminal rendered, a commit made, the user's request fully answered — never mid-step), or when the user explicitly asks for a diary or a retro",
+        "sha256": "b1e3897a16509906a93e442e89f290db503b037fb787425f9143d7eb95cf172d"
+      },
+      "opencode/command/mneme-fix.md": {
+        "description": "bug diagnosis entry: reproduce with a red test, minimize, fan out hypotheses for a digit choice, emit a one-phase FIX spec whose gate is the regression test; never fixes code itself",
+        "sha256": "297f4cd26b8a12968fc9f3bae8764c52f1d727d546b05a2348bfeb64f446b8c9"
+      },
+      "opencode/command/mneme-grill-agent.md": {
+        "description": "automated interrogation with a grounded respondent: the interviewer walks the decision tree while a fresh per-round Task spawn answers FACT questions with file:line evidence; DECISION questions stop for the user; finalizes a provenance-tagged protocol file like grill",
+        "sha256": "1f8937d4be57813dae96e748ff05fd8e263bcde694bd469dd9c176996ba71941"
+      },
+      "opencode/command/mneme-grill.md": {
+        "description": "relentless requirements interrogation: extract unstated decisions question by question, map the decision tree, finalize a protocol file for /mneme-plan; never proposes solution options",
+        "sha256": "58a28940095b39aa6ee62b4daabad1787d27bef192b314352a5042989d774069"
+      },
+      "opencode/command/mneme-map.md": {
+        "description": "build or refresh the project map section by section — a static graph script clusters the files, a fresh subagent describes each cluster, and every domain or flow is written to the engine only on the user's digit",
+        "sha256": "fbae5eff68dcf56bb934723cebe5ccbaba993a06963f12e289fa7a27e966ea37"
+      },
+      "opencode/command/mneme-migrate.md": {
+        "description": "convert an externally-authored spec into runnable workflow phase files and render the graph map with boundary candidates, without running anything",
+        "sha256": "67f049e0b4dc36e856f20bc7cb393bc49e530224b4f5b2da7d7d4f4a23d95ae1"
+      },
+      "opencode/command/mneme-plan.md": {
+        "description": "turn a task described in words into a reviewed delta-spec through option fan and user confirmation",
+        "sha256": "c5a6b14c727eba73fc9e665de881293bc1ddf68b7a0a9707faeb1696387f97d3"
+      },
+      "opencode/command/mneme-prompt.md": {
+        "description": "compose a correct /mneme-* command from the user's own words — pick the command by one route table, write it on one line in that command's template, check it (одна задача, только принятые решения, нет фаз и шагов, контекст раскрыт, команда существует) and print it without running it. Invoke when the user asks for a mneme command in words («дай промпт для mneme:…», «сделаем через mneme», «какой командой mneme это сделать») and before writing into a reply any /mneme- command that no skill's finale printed in this session",
+        "sha256": "3bc6a9d4ff505ce317c5fb34ceefa0cdcad733a79f46bdc47ae06746c2befa27"
+      },
+      "opencode/command/mneme-resume.md": {
+        "description": "orient on the current branch's run and stop — one read-only workflow_survey call plus the run's spec from workflow_spec, rendered as a closed/ready/blocked map with the command to continue, without acting",
+        "sha256": "50d3fb438f49d866257e76231ab74113ece83d73232e034820da5d918a64f1d5"
+      },
+      "opencode/command/mneme-setup.md": {
+        "description": "one-time per-repo onboarding checkup: diagnose the wired mneme surface without questions, offer digit-gated fixes (<instructions-file> criteria block, first commit, embedder upgrade, dedup judge), and walk the first note through the human staging gate; FTS mode is a declared entry level; the adopt mode merges a corpus that drifted apart and puts the judge's retire candidates before the human",
+        "sha256": "45820f3f3ec0b9704b7f943189dd15bbef239e048a6d535bd20f3d62ec0c5270"
+      }
+    }
+  },
+  "binaries": {
+    "hashes": {
+      ".claude-plugin/marketplace.json": "7cbac383cca9ef99990cadc0d6909bc6285eb378f5c9948b48548897d2c016e6",
+      "plugin/.claude-plugin/plugin.json": "0c47ec33b4c9b4de525fd48d751ba0cd698a9f967462538b337358082475df07",
+      "plugin/bin/release.json": "e653aae41334b0a9ffde5de289e0bc8f944f1756ebf8542100932e6dac23da73",
+      "plugin/bin/launch.sh": "2b7879bf99a8becba20ba66000d99e23eb8ea60e5908179b239bfec5d7167d0f",
+      "figura/.claude-plugin/plugin.json": "fb66f26462a8716343d6638b4d511402ac15f5c07a1d5d13d89eb423bd06b649",
+      "figura/bin/release.json": "24e80441666bbff902725528133016d11a7b34f91a2532827949a05fe72182ae",
+      "figura/bin/launch.sh": "1f67ea0cce7f475b55fd751b8c940db8786e2aefed48207640ad433f45d98b1f"
+    },
+    "rightChecksum": {
+      "status": 0,
+      "stdout": "fake engine probe\n",
+      "installed": true
+    },
+    "wrongChecksum": {
+      "status": 1,
+      "namesMismatch": true,
+      "leftInCache": []
+    }
+  },
+  "hooks": [
+    {
+      "id": "warm-dev-build",
+      "status": 0,
+      "stdout": "",
+      "homeFiles": [
+        ".mneme/corpus-a/manifest.json"
+      ],
+      "tmpFiles": []
+    },
+    {
+      "id": "warm-no-pin-no-build",
+      "status": 0,
+      "stdout": "",
+      "homeFiles": [
+        ".mneme/corpus-a/manifest.json"
+      ],
+      "tmpFiles": []
+    },
+    {
+      "id": "orient-no-corpus",
+      "status": 0,
+      "stdout": "",
+      "homeFiles": [],
+      "tmpFiles": []
+    },
+    {
+      "id": "orient-argv",
+      "status": 0,
+      "stdout": "{\"hookSpecificOutput\":{\"hookEventName\":\"SessionStart\",\"additionalContext\":\"argv: survey --brief\"},\"systemMessage\":\"argv: survey --brief\"}\n",
+      "homeFiles": [
+        ".mneme/corpus-a/manifest.json"
+      ],
+      "tmpFiles": []
+    },
+    {
+      "id": "orient-line-with-quotes",
+      "status": 0,
+      "stdout": "{\"hookSpecificOutput\":{\"hookEventName\":\"SessionStart\",\"additionalContext\":\"run 01J [branch \\\"feat/\\\\x\\\"] pending: harvest \\\"a\\\" \\\\ b\"},\"systemMessage\":\"run 01J [branch \\\"feat/\\\\x\\\"] pending: harvest \\\"a\\\" \\\\ b\"}\n",
+      "homeFiles": [
+        ".mneme/corpus-a/manifest.json"
+      ],
+      "tmpFiles": []
+    },
+    {
+      "id": "orient-first-line-only",
+      "status": 0,
+      "stdout": "{\"hookSpecificOutput\":{\"hookEventName\":\"SessionStart\",\"additionalContext\":\"first line\"},\"systemMessage\":\"first line\"}\n",
+      "homeFiles": [
+        ".mneme/corpus-a/manifest.json"
+      ],
+      "tmpFiles": []
+    },
+    {
+      "id": "orient-empty-answer",
+      "status": 0,
+      "stdout": "",
+      "homeFiles": [
+        ".mneme/corpus-a/manifest.json"
+      ],
+      "tmpFiles": []
+    },
+    {
+      "id": "orient-engine-fails",
+      "status": 0,
+      "stdout": "",
+      "homeFiles": [
+        ".mneme/corpus-a/manifest.json"
+      ],
+      "tmpFiles": []
+    },
+    {
+      "id": "orient-no-pin-no-build",
+      "status": 0,
+      "stdout": "",
+      "homeFiles": [
+        ".mneme/corpus-a/manifest.json"
+      ],
+      "tmpFiles": []
+    },
+    {
+      "id": "diary-no-corpus",
+      "status": 0,
+      "stdout": "",
+      "homeFiles": [],
+      "tmpFiles": []
+    },
+    {
+      "id": "diary-argv",
+      "status": 0,
+      "stdout": "{\"hookSpecificOutput\":{\"hookEventName\":\"UserPromptSubmit\",\"additionalContext\":\"argv: diary --brief\"}}\n",
+      "homeFiles": [
+        ".mneme/corpus-a/manifest.json"
+      ],
+      "tmpFiles": []
+    },
+    {
+      "id": "diary-line-with-quotes",
+      "status": 0,
+      "stdout": "{\"hookSpecificOutput\":{\"hookEventName\":\"UserPromptSubmit\",\"additionalContext\":\"memory gaps: \\\"a \\\\\\\"b\\\\\\\"\\\", \\\"c\\\\d\\\"\"}}\n",
+      "homeFiles": [
+        ".mneme/corpus-a/manifest.json"
+      ],
+      "tmpFiles": []
+    },
+    {
+      "id": "diary-first-line-only",
+      "status": 0,
+      "stdout": "{\"hookSpecificOutput\":{\"hookEventName\":\"UserPromptSubmit\",\"additionalContext\":\"first\"}}\n",
+      "homeFiles": [
+        ".mneme/corpus-a/manifest.json"
+      ],
+      "tmpFiles": []
+    },
+    {
+      "id": "diary-empty-answer",
+      "status": 0,
+      "stdout": "",
+      "homeFiles": [
+        ".mneme/corpus-a/manifest.json"
+      ],
+      "tmpFiles": []
+    },
+    {
+      "id": "diary-engine-fails",
+      "status": 0,
+      "stdout": "",
+      "homeFiles": [
+        ".mneme/corpus-a/manifest.json"
+      ],
+      "tmpFiles": []
+    },
+    {
+      "id": "diary-no-pin-no-build",
+      "status": 0,
+      "stdout": "",
+      "homeFiles": [
+        ".mneme/corpus-a/manifest.json"
+      ],
+      "tmpFiles": []
+    },
+    {
+      "id": "lint-edit-outside-design",
+      "status": 0,
+      "stdout": "",
+      "homeFiles": [],
+      "tmpFiles": []
+    },
+    {
+      "id": "lint-edit-design-finding",
+      "status": 0,
+      "stdout": "{\"hookSpecificOutput\":{\"hookEventName\":\"PostToolUse\",\"additionalContext\":\"design-lint (advisory, layer 3 of the design discipline):\\nFOREIGN-COLOR design/system/app.css:1 — #ff00aa is neither in the tokens.css palette (±6 per channel) nor in lint-intentional.json; a fidelity skin may only use system colors or deliberate exceptions\\nFix the drift, or if it is intentional ask the user whether to record it in design/system/lint-intentional.json; say in your reply what you did.\"}}\n",
+      "homeFiles": [],
+      "tmpFiles": []
+    },
+    {
+      "id": "lint-edit-design-session",
+      "status": 0,
+      "stdout": "{\"hookSpecificOutput\":{\"hookEventName\":\"PostToolUse\",\"additionalContext\":\"design-lint (advisory, layer 3 of the design discipline):\\nFOREIGN-COLOR design/system/app.css:1 — #ff00aa is neither in the tokens.css palette (±6 per channel) nor in lint-intentional.json; a fidelity skin may only use system colors or deliberate exceptions\\nFix the drift, or if it is intentional ask the user whether to record it in design/system/lint-intentional.json; say in your reply what you did.\"}}\n",
+      "homeFiles": [],
+      "tmpFiles": [
+        "mneme-design-lint-refactor-safety-1.json"
+      ]
+    },
+    {
+      "id": "lint-edit-design-session-again",
+      "status": 0,
+      "stdout": "{\"hookSpecificOutput\":{\"hookEventName\":\"PostToolUse\",\"additionalContext\":\"design-lint (advisory, layer 3 of the design discipline):\\n1 earlier finding(s) in design/system/app.css still stand (shown before, not repeated)\"}}\n",
+      "homeFiles": [],
+      "tmpFiles": [
+        "mneme-design-lint-refactor-safety-1.json"
+      ]
+    },
+    {
+      "id": "lint-stop-after-edit",
+      "status": 0,
+      "stdout": "",
+      "homeFiles": [],
+      "tmpFiles": [
+        "mneme-design-lint-refactor-safety-1.json"
+      ]
+    },
+    {
+      "id": "lint-stop-new-session",
+      "status": 0,
+      "stdout": "",
+      "homeFiles": [],
+      "tmpFiles": [
+        "mneme-design-lint-refactor-safety-1.json"
+      ]
+    },
+    {
+      "id": "lint-stop-no-session",
+      "status": 0,
+      "stdout": "{\"hookSpecificOutput\":{\"hookEventName\":\"Stop\",\"additionalContext\":\"design-lint (advisory, layer 3 of the design discipline):\\nFOREIGN-COLOR design/system/app.css:1 — #ff00aa is neither in the tokens.css palette (±6 per channel) nor in lint-intentional.json; a fidelity skin may only use system colors or deliberate exceptions\\nFix the drift, or if it is intentional ask the user whether to record it in design/system/lint-intentional.json; say in your reply what you did.\"}}\n",
+      "homeFiles": [],
+      "tmpFiles": [
+        "mneme-design-lint-refactor-safety-1.json"
+      ]
+    },
+    {
+      "id": "lint-stop-outside-design",
+      "status": 0,
+      "stdout": "",
+      "homeFiles": [],
+      "tmpFiles": [
+        "mneme-design-lint-refactor-safety-1.json"
+      ]
+    },
+    {
+      "id": "lint-edit-no-node-first",
+      "status": 0,
+      "stdout": "{\"systemMessage\":\"design-lint is not running: no node on PATH. Install Node.js to enable the mneme design advisory hook; this notice appears once.\"}",
+      "homeFiles": [
+        ".mneme/design-lint-no-node"
+      ],
+      "tmpFiles": [
+        "mneme-design-lint-refactor-safety-1.json"
+      ]
+    },
+    {
+      "id": "lint-edit-no-node-again",
+      "status": 0,
+      "stdout": "",
+      "homeFiles": [
+        ".mneme/design-lint-no-node"
+      ],
+      "tmpFiles": [
+        "mneme-design-lint-refactor-safety-1.json"
+      ]
+    },
+    {
+      "id": "lint-stop-no-node",
+      "status": 0,
+      "stdout": "",
+      "homeFiles": [
+        ".mneme/design-lint-no-node"
+      ],
+      "tmpFiles": [
+        "mneme-design-lint-refactor-safety-1.json"
+      ]
+    },
+    {
+      "id": "lint-edit-no-node-outside-design",
+      "status": 0,
+      "stdout": "",
+      "homeFiles": [],
+      "tmpFiles": [
+        "mneme-design-lint-refactor-safety-1.json"
+      ]
+    }
+  ],
+  "validator": {
+    ".": {
+      "plainExit": 0,
+      "strictExit": 1,
+      "warnings": [
+        "description: No marketplace description provided. Adding a description helps users understand what this marketplace offers",
+        "hooks.SessionStart: Shell command uses ${CLAUDE_PLUGIN_ROOT} without quotes: ${CLAUDE_PLUGIN_ROOT}/bin/launch.sh --warm. If the expanded path contains a space the command can split into several words and fail. Wrap the placeholder in double quotes, or use exec form: {\"command\": \"<executable>\", \"args\": [\"${CLAUDE_PLUGIN_ROOT}/...\"]}."
+      ],
+      "provides": [],
+      "hookEvents": [],
+      "verdict": [
+        "✔ Validation passed with warnings"
+      ]
+    },
+    "plugin": {
+      "plainExit": 0,
+      "strictExit": 1,
+      "warnings": [
+        "hooks.SessionStart: Shell command uses ${CLAUDE_PLUGIN_ROOT} without quotes: ${CLAUDE_PLUGIN_ROOT}/bin/launch.sh --warm. If the expanded path contains a space the command can split into several words and fail. Wrap the placeholder in double quotes, or use exec form: {\"command\": \"<executable>\", \"args\": [\"${CLAUDE_PLUGIN_ROOT}/...\"]}.",
+        "LICENSE: License missing (LICENSE_MISSING). This plugin has no LICENSE file and plugin.json has no `license`. The directory requires one of them.",
+        ".claude-plugin/plugin.json icon: No icon (ICON_MISSING). No icon found in the plugin. The validator looked for `icon` in plugin.json and for a file at .claude-plugin/icon.png or .svg, assets/icon.png or .svg, or a similar path."
+      ],
+      "provides": [
+        "mcpServers: memory stdio ${CLAUDE_PLUGIN_ROOT}/bin/launch.sh []",
+        "skills: mneme:arch",
+        "skills: mneme:design",
+        "skills: mneme:design-server",
+        "skills: mneme:dev",
+        "skills: mneme:diary",
+        "skills: mneme:fix",
+        "skills: mneme:grill",
+        "skills: mneme:grill-agent",
+        "skills: mneme:map",
+        "skills: mneme:migrate",
+        "skills: mneme:plan",
+        "skills: mneme:prompt",
+        "skills: mneme:resume",
+        "skills: mneme:setup",
+        "bin: launch.sh",
+        "bin: release.json"
+      ],
+      "hookEvents": [
+        "hooks: SessionStart",
+        "hooks: SessionStart",
+        "hooks: PostToolUse Edit|Write|MultiEdit",
+        "hooks: Stop",
+        "hooks: UserPromptSubmit"
+      ],
+      "verdict": [
+        "✔ Validation passed with warnings"
+      ]
+    },
+    "figura": {
+      "plainExit": 0,
+      "strictExit": 0,
+      "warnings": [
+        "LICENSE: License missing (LICENSE_MISSING). This plugin has no LICENSE file and plugin.json has no `license`. The directory requires one of them.",
+        ".claude-plugin/plugin.json icon: No icon (ICON_MISSING). No icon found in the plugin. The validator looked for `icon` in plugin.json and for a file at .claude-plugin/icon.png or .svg, assets/icon.png or .svg, or a similar path."
+      ],
+      "provides": [
+        "skills: figura:document",
+        "bin: figura",
+        "bin: launch.sh",
+        "bin: release.json"
+      ],
+      "hookEvents": [],
+      "verdict": [
+        "✔ Validation passed"
+      ]
+    }
+  },
+  "shellcheck": {
+    "files": [
+      "figura/bin/figura",
+      "figura/bin/launch.sh",
+      "plugin/bin/launch.sh",
+      "plugin/scripts/design-server.sh",
+      "plugin/scripts/diary-due.sh",
+      "plugin/scripts/session-orient.sh",
+      "scripts/check-design-server.sh",
+      "scripts/check-figura-entry.sh",
+      "scripts/check-figura-launcher.sh",
+      "scripts/check-launcher.sh",
+      "scripts/fixtures/figura/fake-launcher.sh",
+      "scripts/fixtures/figura/fake-pdftoppm.sh",
+      "scripts/fixtures/figura/fake-psql.sh",
+      "scripts/reinstall.sh",
+      "scripts/run-opencode-guards.sh"
+    ],
+    "findings": {
+      "scripts/check-launcher.sh SC1009": 1,
+      "scripts/check-launcher.sh SC1073": 1,
+      "scripts/check-launcher.sh SC1072": 1
+    }
+  },
+  "gates": [
+    "node scripts/validate-manifests.mjs",
+    "node scripts/check-skill-names.mjs",
+    "node scripts/check-skill-handoff.mjs",
+    "node scripts/check-contract-snapshots.mjs",
+    "node scripts/check-prove-guard-mutations.mjs",
+    "node scripts/check-snapshot-guard.mjs",
+    "node scripts/check-anchor-rules.mjs",
+    "node scripts/check-used-notes.mjs",
+    "node scripts/check-design-checker.mjs",
+    "node scripts/check-design-lint.mjs",
+    "node scripts/check-design-contrast.mjs",
+    "node scripts/check-orient-hook.mjs",
+    "node scripts/check-diary-hook.mjs",
+    "node scripts/check-opencode-adapter.mjs",
+    "node scripts/check-opencode-plugin.mjs",
+    "node scripts/check-opencode-corpus-guard.mjs",
+    "node scripts/check-run-opencode-guards.mjs",
+    "sh scripts/run-opencode-guards.sh",
+    "node scripts/check-session-tokens.mjs",
+    "node scripts/check-map.mjs",
+    "node scripts/check-map-handoff-flow.mjs",
+    "node scripts/check-release-pin.mjs",
+    "node scripts/check-manifest-bundles.mjs",
+    "node scripts/check-auto-bump.mjs",
+    "node scripts/check-figura-theme.mjs",
+    "node scripts/check-figura-browser.mjs",
+    "node scripts/check-figura-render.mjs",
+    "node scripts/check-figura-checks.mjs",
+    "node scripts/check-figura-pdf.mjs",
+    "node scripts/check-figura-erd.mjs",
+    "node scripts/check-figura-erd-sources.mjs",
+    "node scripts/check-figura-skill.mjs",
+    "node scripts/check-figura-wire.mjs",
+    "node scripts/check-workflows.mjs",
+    "node scripts/check-readme.mjs",
+    "node scripts/check-skill-roster.mjs",
+    "node scripts/check-landing.mjs",
+    "sh scripts/check-launcher.sh",
+    "sh scripts/check-figura-launcher.sh",
+    "sh scripts/check-figura-entry.sh",
+    "sh scripts/check-design-server.sh"
+  ]
+}
