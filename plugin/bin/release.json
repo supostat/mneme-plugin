@@ -1,11 +1,11 @@
 {
-  "engine_version": "0.1.24",
-  "plugin_version": "0.2.82",
-  "base_url": "https://github.com/supostat/mneme-plugin/releases/download/engine-v0.1.24",
+  "engine_version": "0.1.25",
+  "plugin_version": "0.2.83",
+  "base_url": "https://github.com/supostat/mneme-plugin/releases/download/engine-v0.1.25",
   "sha256": {
-    "darwin-arm64": "9b17495cb7a307a46544d8f0e994a39e042340385cfd4c61c2fcdb1c3e9ab120",
-    "darwin-x64": "513942c8cdf8bf2cafda7dd74ed755c8c3919858c8d537bdc0f588df6f96ebfc",
-    "linux-arm64": "a27f8d3bb94a9600f0490db62f1d2893f33f01d79e23c276778a844705eba09a",
-    "linux-x64": "375410d9b7fce79e29600bd776744c108eeec4140cd5fb8fb1578dd17dabb724"
+    "darwin-arm64": "63318741d4d629576fc29ab6026b0507fd35ab0ffbc823eb2f83b454409d9a5e",
+    "darwin-x64": "30637b5e5610a87efccde2d37def01397b6c9b7e20024d4f61c16c4beeb0cb8f",
+    "linux-arm64": "148c58a41c844a9fac7d35756c3b18f76aa27dbdce2747a7e9fe5245bedabbb2",
+    "linux-x64": "694c3a88c598f4194c8e5a3bcc50a6ea05a4259d7398ec1d814c55317131bbab"
   }
 }
