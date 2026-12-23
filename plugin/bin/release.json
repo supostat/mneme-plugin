@@ -1,6 +1,6 @@
 {
   "engine_version": "0.1.27",
-  "plugin_version": "0.2.85",
+  "plugin_version": "0.2.86",
   "base_url": "https://github.com/supostat/mneme-plugin/releases/download/engine-v0.1.27",
   "sha256": {
     "darwin-arm64": "79a8b3a536091e59b3e1d7e0dee31675cc933f428b3927cc8bc921841d218804",
