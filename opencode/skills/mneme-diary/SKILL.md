@@ -124,7 +124,11 @@ net, not the first).
 Then one more `recall` by the KIND OF WORK — one phrase the agent names from the facts of Step 1
 («новая подкоманда движка», «сервис с транзакцией»). Its answer is the evidence base of
 `### SKILL-CANDIDATE`: earlier occurrences of the same kind come back as notes carrying their
-`run:<id>` or `session` tags, and an accepted skill candidate for this kind comes back too.
+`run:<id>` or `session` tags, and an accepted skill candidate for this kind comes back too,
+carrying the `skill-candidate` tag. Every tag is read from the note's tags line: the line right
+after `id:` that opens with `tags: ` and lists the tags comma-separated, in the order of the
+note's file. A note without tags has no such line. The body under these lines is the note's
+file text, with no tags appended.
 
 ### Step 3: FOUR QUESTIONS — with evidence
 
