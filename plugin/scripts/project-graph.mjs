@@ -1,8 +1,9 @@
 #!/usr/bin/env node
 //
 // Static project graph for /mneme:map: files that git sees, the edges a parser can read
-// (imports, requires, Dart directives, Ruby constants, ActiveRecord associations, routes, frontend→API seams),
-// clusters seeded by the project's domain directories, and a map-section draft per cluster.
+// (imports, requires, Dart directives, C includes, Python imports, Ruby constants, ActiveRecord associations,
+// routes, frontend→API seams), clusters seeded by the project's domain directories or its ESP-IDF components,
+// and a map-section draft per cluster.
 // No language server and no network: metaprogramming stays invisible by design.
 //
 // Usage: node project-graph.mjs --root <dir> [--out <json>] [--changed <path,...> | --since <commit>] [--expect <json>]
@@ -23,10 +24,18 @@ const LANGUAGE_BY_EXTENSION = {
   jsx: 'javascript',
   mjs: 'javascript',
   dart: 'dart',
+  c: 'c',
+  h: 'c',
+  py: 'python',
 };
 const SCRIPT_LANGUAGES = new Set(['typescript', 'javascript']);
 const RUBY_LANGUAGES = new Set(['ruby', 'erb']);
 const DART_LANGUAGES = new Set(['dart']);
+const C_LANGUAGES = new Set(['c']);
+const PYTHON_LANGUAGES = new Set(['python']);
+const COMPONENTS_DIRECTORY = 'components';
+const COMPONENT_MANIFEST = 'CMakeLists.txt';
+const COMPONENT_REGISTRATION = 'idf_component_register';
 const PUBSPEC_FILE = 'pubspec.yaml';
 const DART_PACKAGE_SCHEME = 'package:';
 const SCRIPT_EXTENSIONS = ['.ts', '.tsx', '.js', '.jsx', '.mjs'];
@@ -385,6 +394,135 @@ function dartSymbols(source) {
     .filter((name) => !name.startsWith('_'));
 }
 
+function findUniqueNodeEndingWith(tails, nodes) {
+  const matches = nodes.filter((node) => tails.some((tail) => node === tail || node.endsWith(`/${tail}`)));
+  return matches.length === 1 ? matches[0] : null;
+}
+
+function memoizedTailLookup(nodes) {
+  const resolved = new Map();
+  return (tails) => {
+    const key = tails.join('\0');
+    if (!resolved.has(key)) resolved.set(key, findUniqueNodeEndingWith(tails, nodes));
+    return resolved.get(key);
+  };
+}
+
+function stripCComments(source) {
+  return source.replace(/"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'|\/\*[\s\S]*?\*\/|\/\/[^\n]*/g, (token) => {
+    if (token.startsWith('/*')) return token.replace(/[^\n]+/g, ' ');
+    if (token.startsWith('//')) return '';
+    return token;
+  });
+}
+
+function cTargetOf(spec, file, nodeSet, uniqueNodeEndingWith) {
+  const besideFile = posix.join(posix.dirname(file), spec);
+  if (nodeSet.has(besideFile)) return besideFile;
+  return uniqueNodeEndingWith([posix.normalize(spec)]);
+}
+
+function cEdges(file, source, nodeSet, uniqueNodeEndingWith) {
+  const edges = [];
+  for (const match of source.matchAll(/^[ \t]*#[ \t]*include[ \t]*(?:"([^"\n]+)"|<([^>\n]+)>)/gm)) {
+    const target = cTargetOf(match[1] ?? match[2], file, nodeSet, uniqueNodeEndingWith);
+    if (target !== null && target !== file) edges.push({ from: file, to: target, kind: 'import' });
+  }
+  return edges;
+}
+
+function cTypedefNames(source) {
+  const names = [];
+  for (const start of source.matchAll(/^typedef\b/gm)) {
+    let braceDepth = 0;
+    let declaration = '';
+    for (let index = start.index; index < source.length; index += 1) {
+      const character = source[index];
+      if (character === ';' && braceDepth === 0) break;
+      if (character === '{') braceDepth += 1;
+      if (braceDepth === 0) declaration += character;
+      if (character === '}') braceDepth -= 1;
+    }
+    const functionPointer = /\(\s*\*\s*([A-Za-z_]\w*)\s*\)/.exec(declaration);
+    const identifiers = declaration.replace(/\[[^\]]*\]/g, '').match(/[A-Za-z_]\w*/g);
+    names.push(functionPointer === null ? identifiers.at(-1) : functionPointer[1]);
+  }
+  return names;
+}
+
+function cSymbols(source) {
+  const functions = [...source.matchAll(/^(?!(?:static|typedef)\b)[A-Za-z_][\w\t *]*?[\t *]([A-Za-z_]\w*)[\t ]*\(/gm)];
+  return [...functions.map((match) => match[1]), ...cTypedefNames(source)];
+}
+
+function pythonModuleFiles(module) {
+  const path = module.split('.').join('/');
+  return [`${path}.py`, `${path}/__init__.py`];
+}
+
+function directoriesUpToRoot(file) {
+  const directories = [];
+  for (let directory = posix.dirname(file); directory !== '.'; directory = posix.dirname(directory)) directories.push(directory);
+  return [...directories, '.'];
+}
+
+function pythonTargetOf(module, file, nodeSet, uniqueNodeEndingWith) {
+  const candidates = pythonModuleFiles(module);
+  for (const directory of directoriesUpToRoot(file)) {
+    const found = candidates.map((candidate) => posix.join(directory, candidate)).find((path) => nodeSet.has(path));
+    if (found !== undefined) return found;
+  }
+  return uniqueNodeEndingWith(candidates);
+}
+
+function pythonImportedModules(source) {
+  const imported = [...source.matchAll(/(?:^|;)[ \t]*import[ \t]+([^\n#;]+)/gm)]
+    .flatMap((match) => match[1].split(','))
+    .map((clause) => clause.trim().split(/\s+/)[0])
+    .filter((module) => module !== '');
+  const importedFrom = [...source.matchAll(/(?:^|;)[ \t]*from[ \t]+([A-Za-z_][\w.]*)[ \t]+import\b/gm)].map((match) => match[1]);
+  return [...imported, ...importedFrom];
+}
+
+function pythonEdges(file, source, nodeSet, uniqueNodeEndingWith) {
+  const edges = [];
+  for (const module of pythonImportedModules(source)) {
+    const target = pythonTargetOf(module, file, nodeSet, uniqueNodeEndingWith);
+    if (target !== null && target !== file) edges.push({ from: file, to: target, kind: 'import' });
+  }
+  return edges;
+}
+
+function pythonSymbols(source) {
+  return [...source.matchAll(/^(?:(?:async[ \t]+)?def|class)[ \t]+([A-Za-z_]\w*)/gm)]
+    .map((match) => match[1])
+    .filter((symbol) => !symbol.startsWith('_'));
+}
+
+function isComponentRegistration(root, file) {
+  if (posix.basename(file) !== COMPONENT_MANIFEST || !existsSync(resolve(root, file))) return false;
+  return readFileSync(resolve(root, file), 'utf8').includes(COMPONENT_REGISTRATION);
+}
+
+function componentRootsOf(root, visible) {
+  const roots = new Set();
+  for (const file of visible) {
+    const directories = file.split('/').slice(0, -1);
+    const rootIndex = directories.length - 2;
+    if (directories[rootIndex] !== COMPONENTS_DIRECTORY || rootIndex > MAX_GROUP_DEPTH) continue;
+    if (isComponentRegistration(root, file)) roots.add(directories.slice(0, rootIndex + 1).join('/'));
+  }
+  return roots;
+}
+
+function componentSeedOf(file, componentRoots) {
+  const directories = file.split('/').slice(0, -1);
+  for (let index = 0; index < directories.length - 1; index += 1) {
+    if (componentRoots.has(directories.slice(0, index + 1).join('/'))) return directories.slice(0, index + 2).join('/');
+  }
+  return null;
+}
+
 function dedupeEdges(edges) {
   const seen = new Set();
   return edges.filter((edge) => {
@@ -444,12 +582,21 @@ function clusterSizes(assignment) {
   return sizes;
 }
 
-function assignClusters(nodes, edges) {
-  const hasGroupLayout = nodes.some((file) => seedOf(file) !== null);
+function assignClusters(nodes, edges, componentRoots) {
   const assignment = new Map();
   const seedFiles = new Set();
   const groupSeeds = new Set();
+  const componentKeys = new Set();
   for (const file of nodes) {
+    const seed = componentSeedOf(file, componentRoots);
+    if (seed === null) continue;
+    assignment.set(file, seed);
+    seedFiles.add(file);
+    componentKeys.add(seed);
+  }
+  const outsideComponents = nodes.filter((file) => !seedFiles.has(file));
+  const hasGroupLayout = outsideComponents.some((file) => seedOf(file) !== null);
+  for (const file of outsideComponents) {
     const seed = hasGroupLayout ? seedOf(file) : topLevelOf(file);
     if (seed === null) continue;
     assignment.set(file, seed);
@@ -480,8 +627,8 @@ function assignClusters(nodes, edges) {
   for (const file of shared) {
     if (!assignment.has(file)) assignment.set(file, posix.dirname(file) === '.' ? ROOT_CLUSTER : posix.dirname(file));
   }
-  const seedDirectories = new Map([...groupSeeds].map((seed) => [seed, new Set([seed])]));
-  return { assignment, groupSeeds, seedDirectories };
+  const seedDirectories = new Map([...groupSeeds, ...componentKeys].map((seed) => [seed, new Set([seed])]));
+  return { assignment, groupSeeds, componentKeys, seedDirectories };
 }
 
 function slugOf(key) {
@@ -536,8 +683,11 @@ function mergeSeamedSeeds(clustering, seams) {
 }
 
 function mergeSmallClusters(clustering, edges) {
-  const { assignment } = clustering;
-  const small = [...clusterSizes(assignment)].filter(([, size]) => size < SMALL_CLUSTER_FILES).map(([key]) => key).sort();
+  const { assignment, componentKeys } = clustering;
+  const small = [...clusterSizes(assignment)]
+    .filter(([key, size]) => size < SMALL_CLUSTER_FILES && !componentKeys.has(key))
+    .map(([key]) => key)
+    .sort();
   for (const key of small) {
     const current = clusterSizes(assignment);
     if ((current.get(key) ?? 0) >= SMALL_CLUSTER_FILES) continue;
@@ -609,6 +759,8 @@ function buildGraph(root, options) {
   const tsconfig = readTsconfig(root, warnings);
   const autoloadIndex = buildAutoloadIndex(nodes);
   const packageDirectories = buildPackageIndex(root, visible);
+  const componentRoots = componentRootsOf(root, visible);
+  const uniqueNodeEndingWith = memoizedTailLookup(nodes);
   const routes = sources.has(ROUTES_FILE) ? parseRoutes(sources.get(ROUTES_FILE)) : [];
   const routesByPath = new Map(routes.map((route) => [route.path, route]));
   const languages = {};
@@ -633,6 +785,15 @@ function buildGraph(root, options) {
       edges.push(...dartEdges(file, source, nodeSet, packageDirectories));
       symbolsByFile.set(file, dartSymbols(source));
     }
+    if (C_LANGUAGES.has(language)) {
+      const cSource = stripCComments(source);
+      edges.push(...cEdges(file, cSource, nodeSet, uniqueNodeEndingWith));
+      symbolsByFile.set(file, cSymbols(cSource));
+    }
+    if (PYTHON_LANGUAGES.has(language)) {
+      edges.push(...pythonEdges(file, source, nodeSet, uniqueNodeEndingWith));
+      symbolsByFile.set(file, pythonSymbols(source));
+    }
   }
   for (const route of routes) {
     if (nodeSet.has(route.controller)) edges.push({ from: ROUTES_FILE, to: route.controller, kind: 'route' });
@@ -643,7 +804,7 @@ function buildGraph(root, options) {
     .sort((a, b) => a.from.localeCompare(b.from) || a.route.localeCompare(b.route));
   if (nodes.length === 0) warnings.push('no files with a known extension under the root');
 
-  const clustering = assignClusters(nodes, edges);
+  const clustering = assignClusters(nodes, edges, componentRoots);
   mergeSameSlugSeeds(clustering);
   mergeSeamedSeeds(clustering, seams);
   mergeSmallClusters(clustering, edges);

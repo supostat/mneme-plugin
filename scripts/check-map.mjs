@@ -1,10 +1,11 @@
 #!/usr/bin/env node
 //
 // Gate of the project map's plugin side (spec-map-plugin, phase map-skill): the real
-// plugin/scripts/project-graph.mjs against its two fixtures (Ruby and TypeScript in graph-project,
-// Dart in graph-dart), a temporary git history, a dirty working tree over a stamp commit, a
-// repository without commits, a non-git directory and this repository itself, plus the
-// load-bearing anchors of plugin/skills/map/SKILL.md.
+// plugin/scripts/project-graph.mjs against its three fixtures (Ruby and TypeScript in graph-project,
+// Dart in graph-dart, ESP-IDF C and Python in graph-esp-idf), the extension list of this gate
+// against the script's LANGUAGE_BY_EXTENSION, a temporary git history, a dirty working tree over a
+// stamp commit, a repository without commits, a non-git directory and this repository itself, whose
+// map no fixture may reshape, plus the load-bearing anchors of plugin/skills/map/SKILL.md.
 //
 // Usage: node scripts/check-map.mjs   (also runs as part of npm test)
 
@@ -18,17 +19,20 @@ const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const graphScript = join(repoRoot, 'plugin', 'scripts', 'project-graph.mjs');
 const fixtureRoot = join(repoRoot, 'scripts', 'fixtures', 'graph-project');
 const dartFixtureRoot = join(repoRoot, 'scripts', 'fixtures', 'graph-dart');
+const espIdfFixtureDirectory = join(repoRoot, 'scripts', 'fixtures', 'graph-esp-idf');
+const espIdfFixtureRoot = join(espIdfFixtureDirectory, 'firmware');
 const skillPath = join(repoRoot, 'plugin', 'skills', 'map', 'SKILL.md');
 const scratch = mkdtempSync(join(tmpdir(), 'mneme-check-map-'));
 
 const EXIT_MISMATCH = 1;
 const EXIT_USAGE = 2;
-const GRAPH_EXTENSIONS = new Set(['rb', 'erb', 'ts', 'tsx', 'js', 'jsx', 'mjs', 'dart']);
+const GRAPH_EXTENSIONS = new Set(['rb', 'erb', 'ts', 'tsx', 'js', 'jsx', 'mjs', 'dart', 'c', 'h', 'py']);
 const SECTION_ID_PATTERN = /^[a-z0-9][a-z0-9_-]{0,63}$/;
 const MAX_TERMS = 24;
 const MAX_TERM_LENGTH = 32;
 const PLUGIN_CODE_DIRECTORY = 'plugin/scripts';
 const REPO_TOOLING_DIRECTORY = 'scripts';
+const FIXTURES_DIRECTORY = 'scripts/fixtures';
 const SKILL_ANCHORS = [
   'The project map is empty.',
   '`1 — принять`',
@@ -85,10 +89,15 @@ function codePoints(text) {
   return Array.from(text).length;
 }
 
-// (a) both fixtures match their stored expectations, and a wrong expectation is refused
+// (a) the three fixtures match their stored expectations, and a wrong expectation is refused
 {
   expectExit('fixture-expect', runGraph('--root', fixtureRoot, '--expect', join(fixtureRoot, 'expected.json')), 0);
   expectExit('fixture-dart-expect', runGraph('--root', dartFixtureRoot, '--expect', join(dartFixtureRoot, 'expected.json')), 0);
+  expectExit(
+    'fixture-esp-idf-expect',
+    runGraph('--root', espIdfFixtureRoot, '--expect', join(espIdfFixtureDirectory, 'expected.json')),
+    0,
+  );
   expectExit(
     'fixture-expect-changed',
     runGraph('--root', fixtureRoot, '--changed', 'app/models/invoice.rb', '--expect', join(fixtureRoot, 'expected-changed.json')),
@@ -101,6 +110,22 @@ function codePoints(text) {
   const refused = runGraph('--root', fixtureRoot, '--expect', wrongPath);
   if (expectExit('fixture-expect-wrong', refused, EXIT_MISMATCH) && !refused.stderr.includes('clusters')) {
     failures.push(`fixture-expect-wrong: the mismatch names no path (stderr: ${refused.stderr.trim()})`);
+  }
+}
+
+// (a2) GRAPH_EXTENSIONS of this gate and LANGUAGE_BY_EXTENSION of the script name the same extensions
+{
+  const table = /const LANGUAGE_BY_EXTENSION = \{([^}]*)\};/.exec(readFileSync(graphScript, 'utf8'));
+  if (table === null) {
+    failures.push('graph-extensions: LANGUAGE_BY_EXTENSION not found in plugin/scripts/project-graph.mjs');
+  } else {
+    const scriptExtensions = new Set([...table[1].matchAll(/^\s*(\w+):/gm)].map((match) => match[1]));
+    for (const extension of [...scriptExtensions].filter((name) => !GRAPH_EXTENSIONS.has(name))) {
+      failures.push(`graph-extensions: ${extension} is in LANGUAGE_BY_EXTENSION of project-graph.mjs but missing from GRAPH_EXTENSIONS of check-map.mjs`);
+    }
+    for (const extension of [...GRAPH_EXTENSIONS].filter((name) => !scriptExtensions.has(name))) {
+      failures.push(`graph-extensions: ${extension} is in GRAPH_EXTENSIONS of check-map.mjs but missing from LANGUAGE_BY_EXTENSION of project-graph.mjs`);
+    }
   }
 }
 
@@ -290,6 +315,9 @@ function codePoints(text) {
       if (!SECTION_ID_PATTERN.test(draft.id)) failures.push(`repo-graph: draft id "${draft.id}" is not a section slug`);
       for (const anchor of draft.anchors) {
         if (anchor.endsWith('/')) failures.push(`repo-graph: anchor "${anchor}" of ${draft.id} ends with a slash`);
+        if (anchor.startsWith(`${FIXTURES_DIRECTORY}/`)) {
+          failures.push(`repo-graph: anchor "${anchor}" of ${draft.id} lies under ${FIXTURES_DIRECTORY} — a fixture reshapes the map of this repository`);
+        }
       }
       if (draft.terms.length > MAX_TERMS) failures.push(`repo-graph: ${draft.id} carries ${draft.terms.length} terms, the engine holds ${MAX_TERMS}`);
       for (const term of draft.terms) {
@@ -343,4 +371,4 @@ if (failures.length > 0) {
   for (const failure of failures) console.error(`  - ${failure}`);
   process.exit(1);
 }
-console.log('check-map OK (Ruby/TypeScript and Dart fixture expectations, --since on a temporary history, the working tree in --since and uncommitted_files, git refusals, non-git refusal, skill anchors, the real repository)');
+console.log('check-map OK (Ruby/TypeScript, Dart and ESP-IDF C/Python fixture expectations, the extension list against project-graph.mjs, --since on a temporary history, the working tree in --since and uncommitted_files, git refusals, non-git refusal, skill anchors, the real repository)');

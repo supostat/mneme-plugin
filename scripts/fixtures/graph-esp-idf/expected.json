@@ -1,0 +1,351 @@
+{
+  "languages": {
+    "c": 27,
+    "python": 10,
+    "typescript": 3
+  },
+  "warnings": [],
+  "clusters": [
+    {
+      "id": "platform",
+      "dirs": [
+        "components",
+        "components/platform",
+        "components/platform/include",
+        "components/platform/lib"
+      ],
+      "files": [
+        "components/platform/include/config.h",
+        "components/platform/include/platform.h",
+        "components/platform/include/store.h",
+        "components/platform/lib/crc.c",
+        "components/platform/platform.c",
+        "components/project_pins.h"
+      ],
+      "symbols": [
+        "crc16",
+        "platform_init",
+        "platform_millis",
+        "store_write"
+      ],
+      "edges_out": {},
+      "seams": [],
+      "draft": {
+        "id": "platform",
+        "anchors": [
+          "components/platform",
+          "components/project_pins.h"
+        ],
+        "terms": [
+          "platform_init",
+          "platform_millis",
+          "store_write",
+          "crc16"
+        ]
+      }
+    },
+    {
+      "id": "signal_store",
+      "dirs": [
+        "components/signal_store",
+        "components/signal_store/include"
+      ],
+      "files": [
+        "components/signal_store/include/config.h",
+        "components/signal_store/include/signal_store.h",
+        "components/signal_store/signal_store.c"
+      ],
+      "symbols": [
+        "signal_id_t",
+        "signal_listener_cb",
+        "signal_sample_t",
+        "signal_store_get",
+        "signal_store_init",
+        "signal_store_subscribe",
+        "signal_values_t"
+      ],
+      "edges_out": {},
+      "seams": [],
+      "draft": {
+        "id": "signal_store",
+        "anchors": [
+          "components/signal_store"
+        ],
+        "terms": [
+          "signal_id_t",
+          "signal_listener_cb",
+          "signal_sample_t",
+          "signal_store_get",
+          "signal_store_init",
+          "signal_store_subscribe",
+          "signal_values_t"
+        ]
+      }
+    },
+    {
+      "id": "sim",
+      "dirs": [
+        "sim"
+      ],
+      "files": [
+        "sim/replay.py",
+        "sim/sim_bus.c",
+        "sim/sim_bus.h",
+        "sim/sim_clock.c",
+        "sim/sim_main.c"
+      ],
+      "symbols": [
+        "main",
+        "replay_frames",
+        "sim_bus_frames_pending",
+        "sim_bus_start",
+        "sim_clock_now",
+        "sim_frame_t"
+      ],
+      "edges_out": {
+        "platform": 1,
+        "signal_store": 1,
+        "tools": 2,
+        "trip": 1,
+        "ui": 2
+      },
+      "seams": [],
+      "draft": {
+        "id": "sim",
+        "anchors": [
+          "sim"
+        ],
+        "terms": [
+          "sim_bus_start",
+          "sim_frame_t",
+          "main",
+          "replay_frames",
+          "sim_bus_frames_pending",
+          "sim_clock_now"
+        ]
+      }
+    },
+    {
+      "id": "test",
+      "dirs": [
+        "test",
+        "test/host",
+        "test/host/components/fake_can"
+      ],
+      "files": [
+        "replay.py",
+        "test/host/components/fake_can/fake_can.c",
+        "test/host/test_signal_store.c",
+        "test/host/test_trip.c",
+        "test/test_bridge.py",
+        "test/test_codegen.py",
+        "test/test_replay.py"
+      ],
+      "symbols": [
+        "fake_can_feed_speed",
+        "replay_main",
+        "test_bridge_parses_lines",
+        "test_generate_header",
+        "test_replay_main_returns_the_path",
+        "test_signal_store_starts_at_zero",
+        "test_trip_starts_at_zero"
+      ],
+      "edges_out": {
+        "signal_store": 2,
+        "tools": 5,
+        "trip": 1
+      },
+      "seams": [],
+      "draft": {
+        "id": "test",
+        "anchors": [
+          "test",
+          "replay.py"
+        ],
+        "terms": [
+          "replay_main",
+          "fake_can_feed_speed",
+          "test_bridge_parses_lines",
+          "test_generate_header",
+          "test_signal_store_starts_at_zero",
+          "test_trip_starts_at_zero"
+        ]
+      }
+    },
+    {
+      "id": "tools",
+      "dirs": [
+        "tools",
+        "tools/bridge",
+        "tools/dbc"
+      ],
+      "files": [
+        "tools/bridge/__init__.py",
+        "tools/bridge/bridge.py",
+        "tools/codegen.py",
+        "tools/dbc/__init__.py",
+        "tools/replay.py"
+      ],
+      "symbols": [
+        "HeaderWriter",
+        "Message",
+        "ReplayReader",
+        "generate_header",
+        "load_messages",
+        "parse_candump_line",
+        "run_bridge",
+        "watch_dbc"
+      ],
+      "edges_out": {},
+      "seams": [],
+      "draft": {
+        "id": "tools",
+        "anchors": [
+          "tools"
+        ],
+        "terms": [
+          "parse_candump_line",
+          "ReplayReader",
+          "generate_header",
+          "HeaderWriter",
+          "load_messages",
+          "Message",
+          "watch_dbc",
+          "run_bridge"
+        ]
+      }
+    },
+    {
+      "id": "trip",
+      "dirs": [
+        "components/trip",
+        "components/trip/include"
+      ],
+      "files": [
+        "components/trip/include/trip.h",
+        "components/trip/trip.c"
+      ],
+      "symbols": [
+        "trip_distance_m"
+      ],
+      "edges_out": {
+        "platform": 1,
+        "signal_store": 1
+      },
+      "seams": [],
+      "draft": {
+        "id": "trip",
+        "anchors": [
+          "components/trip"
+        ],
+        "terms": [
+          "trip_distance_m"
+        ]
+      }
+    },
+    {
+      "id": "uds",
+      "dirs": [
+        "components/uds"
+      ],
+      "files": [
+        "components/uds/uds.c",
+        "components/uds/uds.h",
+        "components/uds/uds_session.c"
+      ],
+      "symbols": [
+        "uds_handle_request",
+        "uds_session_reset"
+      ],
+      "edges_out": {
+        "signal_store": 1
+      },
+      "seams": [],
+      "draft": {
+        "id": "uds",
+        "anchors": [
+          "components/uds"
+        ],
+        "terms": [
+          "uds_handle_request",
+          "uds_session_reset"
+        ]
+      }
+    },
+    {
+      "id": "ui",
+      "dirs": [
+        "components/ui/include",
+        "components/ui/src",
+        "components/ui/vendor/components/lvgl_port",
+        "main"
+      ],
+      "files": [
+        "components/ui/include/ui.h",
+        "components/ui/include/ui_tokens.h",
+        "components/ui/src/ui.c",
+        "components/ui/src/ui_screen.c",
+        "components/ui/vendor/components/lvgl_port/lvgl_port.c",
+        "main/main.c"
+      ],
+      "symbols": [
+        "app_main",
+        "lvgl_port_flush",
+        "ui_init",
+        "ui_palette",
+        "ui_palette_t",
+        "ui_show_speed"
+      ],
+      "edges_out": {
+        "signal_store": 2
+      },
+      "seams": [],
+      "draft": {
+        "id": "ui",
+        "anchors": [
+          "components/ui",
+          "main/main.c"
+        ],
+        "terms": [
+          "ui_init",
+          "ui_show_speed",
+          "ui_palette",
+          "ui_palette_t",
+          "app_main",
+          "lvgl_port_flush"
+        ]
+      }
+    },
+    {
+      "id": "web",
+      "dirs": [
+        "web/src",
+        "web/src/components/gauge"
+      ],
+      "files": [
+        "web/src/App.tsx",
+        "web/src/components/gauge/Gauge.tsx",
+        "web/src/format.ts"
+      ],
+      "symbols": [
+        "App",
+        "Gauge",
+        "formatSpeed"
+      ],
+      "edges_out": {},
+      "seams": [],
+      "draft": {
+        "id": "web",
+        "anchors": [
+          "web/src"
+        ],
+        "terms": [
+          "formatSpeed",
+          "Gauge",
+          "App"
+        ]
+      }
+    }
+  ],
+  "seams": []
+}
